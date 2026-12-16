@@ -645,7 +645,9 @@ function playDeckAudio(audio: HTMLAudioElement): Promise<void> {
 function syncAutomix() {
   const { automix, status } = usePlayer.getState();
   automixDeferred = false;
-  if (!automix || decks?.[active]?.engine.isExclusiveActive()) {
+  // A party never mixes, as on the phone (CrossfadeController.mixingHeld): every
+  // member would start the next track at a moment of their own.
+  if (!automix || inParty() || decks?.[active]?.engine.isExclusiveActive()) {
     graph?.dj.stop();
     return;
   }
@@ -658,7 +660,7 @@ function syncAutomix() {
   }
   void ensureAutomix().then((g) => {
     const current = usePlayer.getState();
-    if (!g || !current.automix || (current.status !== 'playing' && current.status !== 'buffering')) return;
+    if (!g || !current.automix || inParty() || (current.status !== 'playing' && current.status !== 'buffering')) return;
     void g.ctx.resume();
     g.dj.transitionBars = current.automixBars;
     g.dj.start();
@@ -811,6 +813,15 @@ export interface PartyHooks {
 let partyHooks: PartyHooks | null = null;
 export function setPartyHooks(hooks: PartyHooks | null): void {
   partyHooks = hooks;
+}
+
+/**
+ * Joining or leaving a party: Crossfade and Automix hold while in one (each
+ * track change is a straight cut) and pick up again after, as on the phone.
+ * The user's settings are left as they are.
+ */
+export function syncPartyMixing(): void {
+  syncAutomix();
 }
 const intent = () => partyHooks?.onIntent();
 
@@ -1761,6 +1772,8 @@ function maybeCrossfade() {
   if (!decks || fade || stopAfterTrack || state.automix || !state.crossfadeSec || state.status !== 'playing') return;
   // Karaoke cuts the front deck only, so tracks change with a straight cut while it is on.
   if (useKaraoke.getState().on) return;
+  // So does a party: the next track starts when the party says, for everyone at once.
+  if (inParty()) return;
   const front = decks[active]!;
   if (front.engine.isExclusiveActive()) return;
   const remaining = front.audio.duration - front.audio.currentTime;
