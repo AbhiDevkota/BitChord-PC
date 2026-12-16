@@ -49,14 +49,48 @@ This writes the installer for the current OS to `release/`. CI (`.github/workflo
 - **macOS**: DMG (Apple silicon and Intel), ad-hoc signed
 - **Linux**: AppImage and .deb (x64)
 
-A push to `main` or a pull request that touches the code builds all three and keeps the installers as run artifacts. *Run workflow* does the same on any branch. When a GitHub release is published, the workflow builds with the version from the tag (`v1.10` becomes `1.10.0`) and attaches the installers to that release. A release build needs the repository variable `VITE_PARTY_SERVER_URL`.
+A push to `main` or a pull request builds all three and keeps the installers as run artifacts. *Run workflow* does the same on any branch and adds `SHA256SUMS` and build provenance attestations. When a GitHub release is published, the workflow builds with the version from the tag (`v1.10` becomes `1.10.0`), signs where the signing secrets exist, and attaches the installers and `SHA256SUMS` to that release. A release build needs the repository secrets `VITE_PARTY_SERVER_URL` and `BITCHORD_ADDON_AUTH_URL`.
 
 The icon is `build/icon.png`, rendered from `app/public/favicon.svg` by `corepack pnpm --dir desktop icon`.
 
-## Unsigned builds
+## Code signing
 
-None of the builds is code-signed yet.
+The Desktop workflow signs a published release by itself once the secrets for a platform exist. Until then that platform's installer is unsigned, exactly as before. Pushes, pull requests and *Run workflow* are never signed.
 
-- **Windows**: SmartScreen warns on first run. Choose *More info*, then *Run anyway*.
-- **macOS**: Gatekeeper blocks the first launch. Right-click the app, choose *Open*, or run `xattr -cr /Applications/BitChord.app`. A Developer ID and notarization would remove this.
-- **Linux**: on distributions that restrict unprivileged user namespaces (Ubuntu 24.04 and later), the AppImage may refuse to start. In that case, use the .deb, or start the AppImage with `--no-sandbox`.
+### macOS: Developer ID and notarization
+
+1. Join the Apple Developer Program, then create a **Developer ID Application** certificate and export it with its key as a `.p12`.
+2. Create an app-specific password for the Apple ID at account.apple.com.
+3. Add these repository secrets:
+
+| Secret | Value |
+|---|---|
+| `MAC_CSC_LINK` | The `.p12`, base64-encoded (`base64 -i cert.p12`) |
+| `MAC_CSC_KEY_PASSWORD` | The `.p12`'s password |
+| `APPLE_ID` | The Apple ID's email |
+| `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password |
+| `APPLE_TEAM_ID` | The 10-character team id |
+
+The release build then signs with that certificate (picked by the team id), turns on the hardened runtime with `build/entitlements.mac.plist`, and electron-builder notarizes it. Without `MAC_CSC_LINK` the build stays ad-hoc signed (`electron-builder.yml`).
+
+### Windows: SignPath
+
+1. Apply to the SignPath Foundation's free signing for open-source projects and set up the project there, with a signing policy for releases and an artifact configuration that signs the installer `.exe`.
+2. Add the repository secret `SIGNPATH_API_TOKEN` (a CI user's API token) and the repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG`.
+
+The release build then sends the installer to SignPath, waits for the signed copy (and for approval, if the policy asks for one), and ships that instead.
+
+### Checksums and attestations
+
+Every release, and every *Run workflow*, gets `SHA256SUMS` and a GitHub build provenance attestation for each installer, which ties the file to this repository, the workflow and the commit it was built from. No setup is needed. To check a download:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify BitChord-1.11.0-win-x64.exe -R TeamBitChord/BitChord-PC
+```
+
+### Running an unsigned build
+
+- **Windows**: SmartScreen warns on first run. Choose *More info*, then *Run anyway*. A signed installer still warns until it has built up download reputation.
+- **macOS**: Gatekeeper blocks the first launch. Right-click the app, choose *Open*, or run `xattr -cr /Applications/BitChord.app`.
+- **Linux**: Linux has no OS signing. On distributions that restrict unprivileged user namespaces (Ubuntu 24.04 and later), the AppImage may refuse to start. In that case, use the .deb, or start the AppImage with `--no-sandbox`.

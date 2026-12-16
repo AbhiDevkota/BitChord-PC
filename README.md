@@ -18,7 +18,7 @@
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Development**](#development) · [**Contributing**](#contributing) · [**Support**](#support) · [**Disclaimer**](#disclaimer)
+[**Features**](#features) · [**Contributing**](#contributing) · [**Support**](#support) · [**Disclaimer**](#disclaimer)
 
 <br/>
 
@@ -41,7 +41,6 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 
 #### Playback
 - **Search, browse and play** anything on YouTube Music: Home, New, artists, albums, playlists and your Library.
-- **Addons** — add, test and order HTTP sources for lossless FLAC/ALAC, with YouTube Music as fallback. Tracks are upgraded mid-song when a better copy arrives.
 - **Bit-Perfect output** — lossless tracks go to your DAC unchanged, at each track's own rate and bit depth (Windows).
 - **Equal-power crossfade**, adjustable, or **Automix** — DJ-style transitions on the beat, with tempo and key analysis.
 - **Karaoke** — turn the vocals down with a slider, using the same engine as the Android app.
@@ -81,99 +80,9 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 
 <div align="center">
 
-<h1><a id="download"></a>Download</h1>
-
-| Platform | Get it |
-|---|---|
-| **Windows** (x64) | `.exe` installer from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
-| **macOS** (Apple silicon and Intel) | `.dmg` from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
-| **Linux** (x64) | `.AppImage` or `.deb` from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
-| **Android** | [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord/releases) |
-
-</div>
-
-The installers aren't code-signed yet:
-
-- **Windows:** SmartScreen warns on first run. Choose *More info*, then *Run anyway*.
-- **macOS:** Gatekeeper blocks the first launch. Right-click the app and choose *Open*, or run `xattr -cr /Applications/BitChord.app`.
-- **Linux:** on distributions that restrict unprivileged user namespaces (Ubuntu 24.04 and later), the AppImage may refuse to start. Use the .deb, or start the AppImage with `--no-sandbox`.
-
----
-
-<h1 align="center"><a id="development"></a>Development</h1>
-
-A pnpm workspace with four packages:
-
-| Package | What it is |
-|---|---|
-| [`app/`](app) | The player UI: Vite, React 19, TypeScript, React Router, TanStack Query, Zustand, Tailwind CSS v4 |
-| [`desktop/`](desktop) | The Electron app for Windows, macOS and Linux that loads the player UI. See [`desktop/README.md`](desktop/README.md) |
-| [`extension/`](extension) | The networking and sign-in code (requests, cookies, header rules) that the desktop app runs in its main process |
-| [`shared/`](shared) | The contract between the player UI and that code, and the BitChord Connect protocol |
-
-| Other | |
-|---|---|
-| [`docs/`](docs) | Design and behaviour notes: `apple-music-dom.md` (the design measurements), `youtube-playback.md`, `youtube-signin.md`, `queue-and-player.md`, `lyrics.md`, `automix.md`, `spotify-and-discord.md`, `kira-notes.md` |
-| [`fixtures/`](fixtures) | Real captured responses for parser tests (see its README). `karaoke-vectors.json` is shared with the Android app's Kotlin tests: change both together |
-| [`scripts/`](scripts) | `capture-fixtures.mjs` |
-
-### Setup
-
-Node 22 or newer. pnpm comes through corepack, so nothing needs a global install:
-
-```bash
-corepack pnpm install
-cp app/.env.example app/.env.local   # then fill in VITE_PARTY_SERVER_URL
-```
-
-### Run the app
-
-```bash
-corepack pnpm --dir app dev        # the player UI on http://localhost:5173, with hot reload
-corepack pnpm --dir desktop dev    # the app, pointed at that server, with DevTools
-```
-
-To run a production build without Vite: `corepack pnpm --dir desktop build:app`, then `corepack pnpm --dir desktop exec electron .`.
-
-### Package
-
-```bash
-corepack pnpm --dir desktop dist
-```
-
-This builds the installer for the current OS into `desktop/release/`.
-
-### Configuration
-
-| Variable | Where | Default |
-|---|---|---|
-| `VITE_PARTY_SERVER_URL` | `app/.env.local`, CI secret | None. The Listen Together server; the build fails without it |
-| `BITCHORD_ADDON_AUTH_URL` | `app/.env.local`, CI secret | None. The addon auth service, compiled into the app's main process. Without it, addons that ask for BitChord auth don't work |
-
-### Checks
-
-```bash
-corepack pnpm -r typecheck
-corepack pnpm -r test
-corepack pnpm --dir app build
-```
-
-### CI
-
-| Workflow | Runs on | Does |
-|---|---|---|
-| [Checks](.github/workflows/checks.yml) | Every pull request and push to `main` | Typecheck, test and build every package |
-| [Desktop](.github/workflows/desktop.yml) | Every pull request and push to `main`, *Run workflow*, and published releases | Builds the Windows, macOS and Linux installers as run artifacts. On a published release, versions them from the tag (`v1.11` → `1.11.0`) and attaches them to the release |
-
-A release build needs the repository secrets `VITE_PARTY_SERVER_URL` and `BITCHORD_ADDON_AUTH_URL` (the variable `VITE_PARTY_SERVER_URL` is a fallback for the first).
-
----
-
-<div align="center">
-
 <h1><a id="contributing"></a>Contributing</h1>
 
-We welcome contributions to BitChord! Please review the [Contributing Guide](https://github.com/kushagrasinghx/BitChord/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/kushagrasinghx/BitChord/blob/main/CODE_OF_CONDUCT.md) before submitting a Pull Request, and run the [checks](#checks) before you push.
+We welcome contributions to BitChord! Please review the [Contributing Guide](https://github.com/kushagrasinghx/BitChord/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/kushagrasinghx/BitChord/blob/main/CODE_OF_CONDUCT.md) before submitting a Pull Request.
 
 ### Thanks to all contributors ❤
 
