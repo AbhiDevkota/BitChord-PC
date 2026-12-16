@@ -42,6 +42,7 @@ vi.mock('@/state/player', async () => {
 });
 
 import { usePlayer } from '@/state/player';
+import { qualityLabel, qualityOf } from './quality';
 import { useScrubber } from './useScrubber';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -64,6 +65,23 @@ function FullscreenHarness() {
       <span ref={elapsed} data-testid="fs-elapsed" />
       <span ref={qualityLabel} data-testid="fs-quality">
         <button type="button">Lossless</button>
+      </span>
+      <span ref={mixLabel} data-testid="fs-mixlabel" className="pointer-events-none opacity-0">
+        Mixing
+      </span>
+      <span ref={remaining} data-testid="fs-remaining" />
+      <div ref={bar} data-testid="fs-bar" />
+    </div>
+  );
+}
+
+function FullscreenQualityHarness({ label }: { label: string | null }) {
+  const { bar, elapsed, remaining, qualityLabel, mixLabel } = useScrubber(false);
+  return (
+    <div>
+      <span ref={elapsed} data-testid="fs-elapsed" />
+      <span ref={qualityLabel} data-testid="fs-quality">
+        {label ? <button type="button">{label}</button> : null}
       </span>
       <span ref={mixLabel} data-testid="fs-mixlabel" className="pointer-events-none opacity-0">
         Mixing
@@ -204,5 +222,52 @@ describe('useScrubber quality badge replacement during a mix or crossfade', () =
     expect(quality.style.opacity).toBe('');
     expect(quality.inert).toBe(false);
     expect(mixLabel.style.pointerEvents).toBe('');
+  });
+});
+
+describe('useScrubber badge replacement with the quality filter', () => {
+  it('restores an allowed detected label after a mix', async () => {
+    mockBeat = null;
+    const label = qualityLabel(
+      qualityOf({ codec: 'FLAC', bitDepth: 24, sampleRateHz: 96_000, bitrateKbps: null }, false),
+    );
+    expect(label).toBe('Hi-Res Lossless');
+    await act(async () => {
+      root.render(<FullscreenQualityHarness label={label} />);
+    });
+    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
+    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+    expect(quality.textContent).toBe('Hi-Res Lossless');
+
+    mockBeat = { phase: 0.25 };
+    await settle(120);
+    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
+    expect(Number(quality.style.opacity)).toBeLessThan(1);
+
+    mockBeat = null;
+    await waitUntil(() => mixLabel.style.opacity === '0');
+    expect(quality.style.opacity).toBe('');
+    expect(quality.textContent).toBe('Hi-Res Lossless');
+  });
+
+  it('shows Mixing for a disallowed stream and leaves no badge behind afterwards', async () => {
+    mockBeat = null;
+    const label = qualityLabel(qualityOf({ codec: 'AAC', bitDepth: null, sampleRateHz: null, bitrateKbps: 128 }, false));
+    expect(label).toBeNull();
+    await act(async () => {
+      root.render(<FullscreenQualityHarness label={label} />);
+    });
+    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
+    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+    expect(quality.textContent).toBe('');
+
+    mockBeat = { phase: 0.25 };
+    await settle(120);
+    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
+
+    mockBeat = null;
+    await waitUntil(() => mixLabel.style.opacity === '0');
+    expect(quality.style.opacity).toBe('');
+    expect(quality.textContent).toBe('');
   });
 });

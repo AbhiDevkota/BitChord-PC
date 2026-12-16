@@ -32,25 +32,33 @@ describe('qualityOf (the phone badge)', () => {
   });
 });
 
-describe('qualityLabel (what the badge says)', () => {
-  it('names the codec for a stream with no premium tier', () => {
-    expect(qualityLabel(null, 'AAC')).toBe('AAC');
-    expect(qualityLabel(null, 'MP3')).toBe('MP3');
+describe('qualityLabel (only the three phone badge tiers)', () => {
+  it('shows Lossless, Hi-Res Lossless and Dolby Atmos', () => {
+    expect(qualityLabel('lossless')).toBe('Lossless');
+    expect(qualityLabel('hi-res')).toBe('Hi-Res Lossless');
+    expect(qualityLabel('dolby')).toBe('Dolby Atmos');
   });
 
-  it('keeps the tier names where the tier is the point', () => {
-    // A lossless stream reads as the tier, whatever its container.
-    expect(qualityLabel('lossless', 'FLAC')).toBe('Lossless');
-    expect(qualityLabel('lossless', 'ALAC')).toBe('Lossless');
-    expect(qualityLabel('hi-res', 'FLAC')).toBe('Hi-Res Lossless');
-    expect(qualityLabel('dolby', 'EC3-JOC')).toBe('Dolby Atmos');
-    expect(qualityLabel('upgrading', 'Opus')).toBe('Upgrading quality');
-    expect(qualityLabel('high', 'MP3')).toBe('MP3');
+  it('shows nothing for lossy tiers, an in-flight upgrade or no tier', () => {
+    expect(qualityLabel('high')).toBeNull();
+    expect(qualityLabel('upgrading')).toBeNull();
+    expect(qualityLabel(null)).toBeNull();
   });
 
-  it('falls back to a tier name when the decoder named no codec', () => {
-    expect(qualityLabel('lossless', null)).toBe('Lossless');
-    expect(qualityLabel('high', undefined)).toBe('High quality');
-    expect(qualityLabel(null, null)).toBeNull();
+  it('never derives a badge from a codec name', () => {
+    // qualityOf reads the decoder's codec/bitrate, but only the three tiers above
+    // reach the badge; every lossy or compile-time codec label is filtered out.
+    for (const codec of ['AAC', 'MP3', 'Opus', 'Vorbis', 'E-AC-3', 'AC-4', 'HE-AAC']) {
+      expect(qualityLabel(qualityOf(stream(codec, { bitrateKbps: 320 }), false))).toBeNull();
+      expect(qualityLabel(qualityOf(stream(codec, { bitrateKbps: 320 }), true))).toBeNull();
+    }
+    for (const codec of ['FLAC', 'ALAC', 'WAV', 'AIFF', 'APE', 'WV', 'DSF', 'DFF']) {
+      expect(qualityLabel(qualityOf(stream(codec, { bitDepth: 16, sampleRateHz: 44_100 }), false))).toBe('Lossless');
+    }
+    expect(qualityLabel(qualityOf(stream('FLAC', { bitDepth: 24, sampleRateHz: 96_000 }), false))).toBe('Hi-Res Lossless');
+    expect(qualityLabel(qualityOf(stream('WAV', { bitDepth: 24, sampleRateHz: 96_000 }), false))).toBe('Hi-Res Lossless');
+    for (const codec of ['eac3-joc', 'ec3-joc', 'dolby-atmos']) {
+      expect(qualityLabel(qualityOf(stream(codec), false))).toBe('Dolby Atmos');
+    }
   });
 });

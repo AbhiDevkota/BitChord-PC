@@ -24,32 +24,26 @@ export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'samp
 }
 
 /**
- * The badge's short name for a stream: the tier, and the codec when the
- * decoder named one (the phone's NerdStats.codecLabel).
+ * The badge's name for a stream, filtered the way the phone's badge is
+ * (LosslessOrStats): only a measured Lossless, Hi-Res Lossless or Dolby Atmos
+ * gets a badge. Lossy streams, their codec names (AAC, MP3, Opus, ...), the
+ * bitrate tiers and an in-flight upgrade are not audio qualities the badge
+ * announces, so they draw nothing.
  *
- * The tier decides the words when it has any: Lossless, Hi-Res Lossless,
- * Dolby Atmos, Upgrading quality. Only the tiers that name nothing of their own
- * - an ordinary lossy stream - fall through to the codec the decoder reported
- * (AAC, MP3, Opus, ...). A stream with neither a tier nor a codec has no label,
- * and the badge draws nothing for it.
+ * The words come from the tier alone, never the codec or a hardcoded add-on:
+ * a FLAC, ALAC and WAV are all the same Lossless tier, and a past-CD lossless
+ * stream (bit depth/rate from the decoder) is Hi-Res Lossless.
  */
-export function qualityLabel(tier: Quality, codec: string | null | undefined): string | null {
-  const named = codec?.trim() || null;
+export function qualityLabel(tier: Quality): string | null {
   switch (tier) {
     case 'dolby':
       return 'Dolby Atmos';
     case 'hi-res':
       return 'Hi-Res Lossless';
     case 'lossless':
-      // The tier, not the codec: a FLAC, an ALAC and a WAV are all Lossless,
-      // and naming the container would make the same tier read three ways.
       return 'Lossless';
-    case 'high':
-      return named ?? 'High quality';
-    case 'upgrading':
-      return 'Upgrading quality';
     default:
-      return named;
+      return null;
   }
 }
 
