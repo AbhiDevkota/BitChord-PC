@@ -41,7 +41,7 @@ describe('qualityLabel (what the badge says)', () => {
   });
 
   it('keeps the tier names where the tier is the point', () => {
-    expect(qualityLabel('hi-res', 'FLAC')).toBe('Hi-Res');
+    expect(qualityLabel('hi-res', 'FLAC')).toBe('Hi-Res Lossless');
     expect(qualityLabel('dolby', 'EC3-JOC')).toBe('Dolby Atmos');
     expect(qualityLabel('upgrading', 'Opus')).toBe('Upgrading quality');
     expect(qualityLabel('high', 'MP3')).toBe('MP3');
