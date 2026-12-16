@@ -265,6 +265,10 @@ function createMainWindow(): void {
     autoHideMenuBar: true,
     frame: false,
     titleBarStyle: 'hidden',
+    // macOS keeps its own window buttons with the title bar hidden; they sit
+    // at the top of the sidebar, above the BitChord logo, which the sidebar
+    // leaves room for (app/src/shell/Sidebar.tsx, MAC_TRAFFIC_LIGHTS).
+    ...(process.platform === 'darwin' && { trafficLightPosition: { x: 18, y: 18 } }),
     icon: join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),

@@ -1,5 +1,5 @@
 import { ArrowUpRight, CircleArrowDown, ListMusic, Settings } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
@@ -21,6 +21,7 @@ import { hrefFor } from '@/components/music/links';
 import { isQueueSourceCurrent } from '@/components/music/nowPlayingMatch';
 import { PlayingIndicator } from '@/components/music/PlayingIndicator';
 import { config } from '@/config';
+import { desktop } from '@/desktop';
 import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
 import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
 import { useSpotifyPlaylists } from '@/data/spotify/queries';
@@ -216,6 +217,13 @@ function SpotifyNav({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
+/**
+ * macOS draws its own window buttons (the traffic lights) at the top-left of
+ * the window, at desktop/src/main.ts's trafficLightPosition; the sidebar
+ * keeps that strip clear, and draggable, so the logo sits below them.
+ */
+const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
+
 /** The left glass sidebar (report §1). */
 export function Sidebar() {
   const location = useLocation();
@@ -237,7 +245,10 @@ export function Sidebar() {
         data-open={drawerOpen}
         aria-label="Main"
       >
-        <div className="relative z-1 mt-1 flex h-15 items-center px-4.5">
+        {MAC_TRAFFIC_LIGHTS && (
+          <div className="relative z-1 h-10 flex-none" style={{ WebkitAppRegion: 'drag' } as CSSProperties} aria-hidden="true" />
+        )}
+        <div className={`relative z-1 flex items-center px-4.5 ${MAC_TRAFFIC_LIGHTS ? 'h-12' : 'mt-1 h-15'}`}>
           <PrefetchLink
             to="/home"
             state={{ restoreScroll: true }}
