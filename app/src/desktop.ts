@@ -310,8 +310,22 @@ const exclusiveSupportedKey = ['desktop', 'exclusiveSupported'] as const;
 const exclusiveCapabilitiesKey = ['desktop', 'exclusiveCapabilities'] as const;
 export const exclusiveDevicesKey = ['desktop', 'exclusiveDevices'] as const;
 
+/**
+ * Bit-Perfect is hidden for now: Settings → Playback leaves out its section,
+ * and the app reads the setting as off everywhere, so nobody is left with it
+ * switched on and no way to switch it off. The saved choice is kept in the
+ * desktop settings file; set this back to false to bring it all back.
+ */
+export const BIT_PERFECT_HIDDEN = true;
+
+function withHiddenFeatures(settings: DesktopSettings | null): DesktopSettings | null {
+  return settings && BIT_PERFECT_HIDDEN ? { ...settings, bitPerfectAudio: false } : settings;
+}
+
+const fetchDesktopSettings = async () => withHiddenFeatures(await desktop!.settings.get());
+
 export function useDesktopSettings() {
-  return useQuery({ queryKey: settingsKey, queryFn: () => desktop!.settings.get(), enabled: !!desktop, staleTime: Infinity });
+  return useQuery({ queryKey: settingsKey, queryFn: fetchDesktopSettings, enabled: !!desktop, staleTime: Infinity });
 }
 
 export function getCachedDesktopSettings(): DesktopSettings | null {
@@ -331,7 +345,7 @@ export async function loadDesktopSettings(): Promise<DesktopSettings | null> {
   }
   const cached = getCachedDesktopSettings();
   if (cached) return cached;
-  return queryClient.ensureQueryData({ queryKey: settingsKey, queryFn: () => desktop!.settings.get(), staleTime: Infinity }).catch(() => null);
+  return queryClient.ensureQueryData({ queryKey: settingsKey, queryFn: fetchDesktopSettings, staleTime: Infinity }).catch(() => null);
 }
 
 export function useExclusiveSupported() {
@@ -435,7 +449,7 @@ export function useSetDesktopSettings() {
       if (before) queryClient.setQueryData(settingsKey, { ...before, ...change });
       return before;
     },
-    onSuccess: (settings) => queryClient.setQueryData(settingsKey, settings),
+    onSuccess: (settings) => queryClient.setQueryData(settingsKey, withHiddenFeatures(settings)),
     onError: (_error, _change, before) => before && queryClient.setQueryData(settingsKey, before),
   });
 }
