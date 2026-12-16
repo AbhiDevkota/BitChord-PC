@@ -112,6 +112,7 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
 /** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
 function Scrubber({ paused = false }: { paused?: boolean }) {
   const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber(paused);
+  const mixing = usePlayer((s) => s.mixing);
   const { sheenVisible } = useVersionSwitching();
   return (
     <div className="group/scrub" data-dragging={dragging || undefined}>
@@ -137,24 +138,31 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
       </div>
       <div className="relative mt-0.5 flex justify-between type-[500_11px/14px] tabular-nums text-tertiary">
         <span ref={elapsed} />
-        {/* The phone's badge between the timestamps: Lossless, Hi-Res Lossless, High quality, Upgrading quality. */}
-        <span className="pointer-events-none absolute inset-x-0 flex justify-center">
+        {/*
+          The phone's badge between the timestamps. While a blend runs the
+          badge gives the line up entirely and "Mixing" takes its place,
+          breathing on the bar's beat (MixingLabel): the quality is replaced,
+          not read alongside it. The badge works its own label out from the
+          stream the decoder reported, so it is never a fixed word.
+        */}
+        <span className="pointer-events-none absolute inset-x-0 flex items-center justify-center">
           <QualityBadge />
-        </span>
-        <span
-          ref={mixLabel}
-          role="button"
-          tabIndex={-1}
-          onClick={(e) => {
-            if (!usePlayer.getState().mixing) return;
-            e.stopPropagation();
-            useUi.getState().setAutomixOverviewOpen(true);
-          }}
-          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 data-active:pointer-events-auto data-active:cursor-pointer"
-          data-active={usePlayer((s) => s.mixing) || undefined}
-          aria-hidden="true"
-        >
-          Mixing
+          {mixing && (
+            <span
+              ref={mixLabel}
+              role="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.stopPropagation();
+                useUi.getState().setAutomixOverviewOpen(true);
+              }}
+              // Plain inline text: no pill, no icon, no background, no border.
+              className="pointer-events-auto cursor-pointer text-secondary opacity-0"
+              aria-hidden="true"
+            >
+              Mixing
+            </span>
+          )}
         </span>
         <span ref={remaining} />
       </div>
