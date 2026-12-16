@@ -23,6 +23,7 @@ import { WindowControls } from './WindowControls';
 import { AudioPipelineDialog } from './AudioPipelineDialog';
 import { AutomixOverviewDialog } from './AutomixOverviewDialog';
 import { SongInfoDialog } from './SongInfoDialog';
+import { SoftwareUpdateHost } from './UpdateDialog';
 import { Toaster } from '@/components/Toaster';
 import { FullScreenPlayer } from './fullScreenLoader';
 import { useRouteMemoryAndScroll } from './navigationMemory';
@@ -176,6 +177,7 @@ export function AppShell() {
       <AudioPipelineDialog />
       <AutomixOverviewDialog />
       <SongInfoDialog />
+      {config.desktop && <SoftwareUpdateHost />}
       <Toaster />
     </div>
   );

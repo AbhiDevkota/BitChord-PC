@@ -34,6 +34,7 @@ import {
   stopExclusivePlayback,
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
+import { serveUpdates } from './updates';
 
 
 /**
@@ -381,6 +382,8 @@ app.whenReady().then(async () => {
   await serveDesktopSettings();
   // BitChord Connect: phones running BitChord on this network (connect/manager.ts).
   serveConnect(() => mainWindow, fromPage);
+  // Software updates from TeamBitChord/BitChord-PC's releases (updates.ts).
+  serveUpdates(() => mainWindow, fromPage);
 
   // The app's own folder in the user's Music directory, and its JSON config.
   ipcMain.handle('bitchord-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));

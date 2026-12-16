@@ -255,6 +255,16 @@ interface DesktopApi {
     stop(): Promise<void>;
     onStateChange(callback: (state: ExclusiveAudioState) => void): () => void;
   };
+  /** Software updates from the app's GitHub releases (desktop/src/updates.ts). */
+  updates?: {
+    snapshot(): Promise<UpdateSnapshot | null>;
+    check(): Promise<UpdateSnapshot | null>;
+    download(): Promise<void>;
+    cancel(): Promise<void>;
+    install(): Promise<boolean>;
+    openRelease(): Promise<void>;
+    onChange(callback: (snapshot: UpdateSnapshot) => void): () => void;
+  };
   /** BitChord Connect: phones running BitChord on this network (desktop/src/connect). */
   connect?: {
     snapshot(): Promise<ConnectSnapshot | null>;
@@ -266,6 +276,29 @@ interface DesktopApi {
     send(id: string, message: SessionMessage): Promise<boolean>;
     onEvent(callback: (event: ConnectEvent) => void): () => void;
   };
+}
+
+/** A release of TeamBitChord/BitChord-PC newer than this app (desktop/src/updateRelease.ts). */
+export interface AvailableUpdate {
+  version: string;
+  releaseUrl: string;
+  notes: string | null;
+  asset: { name: string; url: string; size: number | null; sha256: string | null } | null;
+}
+
+export type UpdateDownload =
+  | { state: 'idle' }
+  | { state: 'downloading'; fraction: number | null }
+  | { state: 'ready' }
+  | { state: 'failed'; message: string };
+
+/** Where software updates stand (desktop/src/updates.ts). */
+export interface UpdateSnapshot {
+  currentVersion: string;
+  available: AvailableUpdate | null;
+  download: UpdateDownload;
+  /** How Install works here: nsis (Windows), dmg (macOS), appimage or deb (Linux). */
+  installKind: 'nsis' | 'dmg' | 'appimage' | 'deb';
 }
 
 export const desktop: DesktopApi | null =
