@@ -134,7 +134,7 @@ cp app/.env.example app/.env.local   # then fill in VITE_PARTY_SERVER_URL
 ### Run the site
 
 ```bash
-corepack pnpm dev
+corepack pnpm --dir app dev
 ```
 
 It serves on `http://localhost:5173`, and only there (`strictPort`): the extension trusts that exact origin.
@@ -188,9 +188,9 @@ This builds both targets and writes three files to `app/public/downloads/` (git-
 ### Checks
 
 ```bash
-corepack pnpm typecheck
-corepack pnpm test
-corepack pnpm build
+corepack pnpm -r typecheck
+corepack pnpm -r test
+corepack pnpm --dir app build
 ```
 
 ### CI
