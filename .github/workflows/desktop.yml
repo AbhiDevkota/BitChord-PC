@@ -101,11 +101,27 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @bitchord/desktop typecheck
 
+      # The Bit-Perfect engine (desktop/native/wasapi_exclusive.cpp) links
+      # against node.lib from node-gyp's header cache, which a fresh runner
+      # doesn't have; without it scripts/build-native.mjs skips the module and
+      # the app ships with Bit-Perfect unavailable.
+      - name: Node headers for the native audio engine
+        if: matrix.name == 'Windows'
+        run: npx --yes node-gyp install
+
       - name: Build the site and the app
         run: pnpm --filter @bitchord/desktop build:app
         env:
           VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://party.example.com' }}
           BITCHORD_ADDON_AUTH_URL: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
+
+      - name: Check the native audio engine
+        if: matrix.name == 'Windows'
+        run: |
+          if [ ! -f desktop/out/wasapi_exclusive.node ]; then
+            echo "::error::desktop/out/wasapi_exclusive.node wasn't built, so Bit-Perfect wouldn't work in this installer."
+            exit 1
+          fi
 
       # macOS with SIGN_MAC: signed with the Developer ID certificate
       # (MAC_CSC_LINK, a base64 .p12, and MAC_CSC_KEY_PASSWORD), picked by the
