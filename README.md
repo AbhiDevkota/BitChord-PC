@@ -7,7 +7,7 @@
 
 # BitChord for PC
 
-### Aesthetic YouTube Music Client for Windows, macOS, Linux and the web
+### Aesthetic YouTube Music Client for Windows, macOS and Linux
 
 <br/>
 
@@ -41,11 +41,11 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 
 #### Playback
 - **Search, browse and play** anything on YouTube Music: Home, New, artists, albums, playlists and your Library.
-- **Addons** — add, test and order HTTP sources for lossless FLAC/ALAC, with YouTube Music as fallback. Tracks are upgraded mid-song when a better copy arrives (desktop app).
+- **Addons** — add, test and order HTTP sources for lossless FLAC/ALAC, with YouTube Music as fallback. Tracks are upgraded mid-song when a better copy arrives.
 - **Bit-Perfect output** — lossless tracks go to your DAC unchanged, at each track's own rate and bit depth (Windows).
 - **Equal-power crossfade**, adjustable, or **Automix** — DJ-style transitions on the beat, with tempo and key analysis.
 - **Karaoke** — turn the vocals down with a slider, using the same engine as the Android app.
-- **Offline downloads** — a downloads library with embedded tags and artwork (desktop app).
+- **Offline downloads** — a downloads library with embedded tags and artwork.
 - **Sleep timer**, version switching and a quality badge for Lossless, Hi-Res and Dolby.
 
 #### Connectivity & Accounts
@@ -65,15 +65,11 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 - **Artist signatures** and Apple TV-style artist backdrops.
 - **Light and dark themes**, dark by default.
 
-#### Desktop app
-- **No extension needed** — the app does the networking and sign-in work itself.
+#### Desktop
 - **System tray / menu bar player** with its own popup.
 - **Windows taskbar controls** — play, pause, skip, shuffle and repeat from the thumbnail.
 - **Keyboard shortcuts** and media keys.
 - **Resumes where you left off**, and lets go of memory while minimised.
-
-#### In the browser
-- **Runs at [bitchord.in](https://bitchord.in)** with the companion extension for Chrome, Edge, Brave and Firefox.
 
     </td>
   </tr>
@@ -92,7 +88,6 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 | **Windows** (x64) | `.exe` installer from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
 | **macOS** (Apple silicon and Intel) | `.dmg` from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
 | **Linux** (x64) | `.AppImage` or `.deb` from [Releases](https://github.com/TeamBitChord/BitChord-PC/releases/latest) |
-| **Web** | [bitchord.in](https://bitchord.in), with the extension from its Extension page |
 | **Android** | [kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord/releases) |
 
 </div>
@@ -111,14 +106,14 @@ A pnpm workspace with four packages:
 
 | Package | What it is |
 |---|---|
-| [`app/`](app) | The site: Vite, React 19, TypeScript, React Router, TanStack Query, Zustand, Tailwind CSS v4 |
-| [`extension/`](extension) | Manifest V3 extension for Chromium and Firefox, built with WXT |
-| [`shared/`](shared) | The page ↔ extension bridge contract and client, and the BitChord Connect protocol |
-| [`desktop/`](desktop) | The site as a Windows, macOS and Linux app (Electron), with the extension's work built in. See [`desktop/README.md`](desktop/README.md) |
+| [`app/`](app) | The player UI: Vite, React 19, TypeScript, React Router, TanStack Query, Zustand, Tailwind CSS v4 |
+| [`desktop/`](desktop) | The Electron app for Windows, macOS and Linux that loads the player UI. See [`desktop/README.md`](desktop/README.md) |
+| [`extension/`](extension) | The networking and sign-in code (requests, cookies, header rules) that the desktop app runs in its main process |
+| [`shared/`](shared) | The contract between the player UI and that code, and the BitChord Connect protocol |
 
 | Other | |
 |---|---|
-| [`docs/`](docs) | Design and behaviour notes: `apple-music-dom.md` (the design measurements), `youtube-playback.md`, `youtube-signin.md`, `queue-and-player.md`, `lyrics.md`, `automix.md`, `spotify-and-discord.md`, `kira-notes.md`, and the original build brief, `web-app-build-prompt.md` |
+| [`docs/`](docs) | Design and behaviour notes: `apple-music-dom.md` (the design measurements), `youtube-playback.md`, `youtube-signin.md`, `queue-and-player.md`, `lyrics.md`, `automix.md`, `spotify-and-discord.md`, `kira-notes.md` |
 | [`fixtures/`](fixtures) | Real captured responses for parser tests (see its README). `karaoke-vectors.json` is shared with the Android app's Kotlin tests: change both together |
 | [`scripts/`](scripts) | `capture-fixtures.mjs` |
 
@@ -131,59 +126,29 @@ corepack pnpm install
 cp app/.env.example app/.env.local   # then fill in VITE_PARTY_SERVER_URL
 ```
 
-### Run the site
+### Run the app
 
 ```bash
-corepack pnpm --dir app dev
-```
-
-It serves on `http://localhost:5173`, and only there (`strictPort`): the extension trusts that exact origin.
-
-### Run the desktop app
-
-```bash
-corepack pnpm --dir app dev        # the site on http://localhost:5173
+corepack pnpm --dir app dev        # the player UI on http://localhost:5173, with hot reload
 corepack pnpm --dir desktop dev    # the app, pointed at that server, with DevTools
 ```
 
-`corepack pnpm --dir desktop dist` builds the installer for the current OS into `desktop/release/`.
+To run a production build without Vite: `corepack pnpm --dir desktop build:app`, then `corepack pnpm --dir desktop exec electron .`.
 
-### Run the extension
-
-Build both targets:
+### Package
 
 ```bash
-corepack pnpm --dir extension build
+corepack pnpm --dir desktop dist
 ```
 
-- **Chrome, Edge, Brave:** `chrome://extensions` → Developer mode → *Load unpacked* → `extension/.output/chrome-mv3`. The id is always `pkddffeebcmhhanjcigilehaeonkkfih`, pinned by the manifest `key` (`extension/dev-key/`), so the site finds it without configuration.
-- **Firefox:** `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* → `extension/.output/firefox-mv3/manifest.json`.
-
-Then open `http://localhost:5173/extension`. It shows "Installed", with the version and the transport: **Direct** on Chromium (`externally_connectable`), **Page relay** on Firefox (content script).
-
-To offer the extension as a download from the site's Extension page, package it:
-
-```bash
-corepack pnpm --dir extension package
-```
-
-This builds both targets and writes three files to `app/public/downloads/` (git-ignored):
-
-- `bitchord-extension-chrome.zip` and `bitchord-extension-firefox.zip`. Each holds a single folder (`bitchord-extension-<browser>/`), so extracting it in place leaves one folder to load unpacked.
-- `extension.json`, with the version. The site compares it with the installed extension's version and shows **Update** in the sidebar and an update row on the Extension page when the zip is newer. Bump `version` in `extension/package.json` to publish an update.
-
-`VITE_EXTENSION_CHROME_URL`, `VITE_EXTENSION_FIREFOX_URL` and `VITE_EXTENSION_MANIFEST_URL` override those links, for example to point at store listings. The toolbar icons (`extension/public/icon/`) are rendered from `app/public/favicon.svg` by `corepack pnpm --dir extension icons`.
+This builds the installer for the current OS into `desktop/release/`.
 
 ### Configuration
 
 | Variable | Where | Default |
 |---|---|---|
-| `VITE_PARTY_SERVER_URL` | app (`app/.env.local`, Pages env, CI secret) | None. The Listen Together server; `vite build` fails without it |
-| `BITCHORD_ADDON_AUTH_URL` | desktop build (`app/.env.local`, CI secret) | None. The addon auth service, compiled into the desktop app's main process. Without it, addons that ask for BitChord auth don't work |
-| `VITE_EXTENSION_ID_CHROMIUM` | app (`app/.env.local`) | The pinned dev id. Set it for a store-built extension |
-| `VITE_ANDROID_APP_URL` | app | The Android app's GitHub releases page |
-| `BITCHORD_SITE_ORIGINS` | extension build | `https://bitchord.in,https://bitchord-8bw.pages.dev,http://localhost:5173` (store builds leave out localhost). Comma-separated origins the extension serves; replaces the default |
-| `BITCHORD_STORE_BUILD=1` | extension build | Leaves out the dev `key` for a Chrome Web Store upload |
+| `VITE_PARTY_SERVER_URL` | `app/.env.local`, CI secret | None. The Listen Together server; the build fails without it |
+| `BITCHORD_ADDON_AUTH_URL` | `app/.env.local`, CI secret | None. The addon auth service, compiled into the app's main process. Without it, addons that ask for BitChord auth don't work |
 
 ### Checks
 
@@ -197,21 +162,10 @@ corepack pnpm --dir app build
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| [Web](.github/workflows/web.yml) | Every pull request and push to `main` | Typecheck, test and build the site, the extension and the shared package |
+| [Checks](.github/workflows/checks.yml) | Every pull request and push to `main` | Typecheck, test and build every package |
 | [Desktop](.github/workflows/desktop.yml) | Every pull request and push to `main`, *Run workflow*, and published releases | Builds the Windows, macOS and Linux installers as run artifacts. On a published release, versions them from the tag (`v1.11` → `1.11.0`) and attaches them to the release |
 
 A release build needs the repository secrets `VITE_PARTY_SERVER_URL` and `BITCHORD_ADDON_AUTH_URL` (the variable `VITE_PARTY_SERVER_URL` is a fallback for the first).
-
-### Deploy the site (Cloudflare Pages)
-
-| Setting | Value |
-| --- | --- |
-| Root directory | `/` |
-| Build command | `pnpm build:site` |
-| Output directory | `app/dist` |
-| Environment | `NODE_VERSION=22`, `VITE_PARTY_SERVER_URL` |
-
-`build:site` packages the extension first, so each deploy publishes the zips and `downloads/extension.json` with the version from `extension/package.json`. The Extension page polls that file and offers the update when it's newer than the installed one.
 
 ---
 

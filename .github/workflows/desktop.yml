@@ -64,7 +64,7 @@ jobs:
       # A release ships Listen Together and addon auth, so it needs the real
       # addresses: the repository secrets VITE_PARTY_SERVER_URL and
       # BITCHORD_ADDON_AUTH_URL, the values app/.env.local holds locally.
-      # Other builds fall back to a placeholder, as the Web workflow does.
+      # Other builds fall back to a placeholder, as the Checks workflow does.
       - name: Check the release settings
         if: github.event_name == 'release'
         env:
