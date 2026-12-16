@@ -12,6 +12,7 @@ const mockAudio = {
 } as unknown as HTMLAudioElement;
 
 let mockBeat: { phase: number | null } | null = null;
+let mockCrossfading = false;
 
 vi.mock('@/state/player', async () => {
   const { create } = await import('zustand');
@@ -36,6 +37,7 @@ vi.mock('@/state/player', async () => {
     isRemote: () => false,
     getPlayhead: () => ({ sec: mockAudio.currentTime, paused: mockAudio.paused }),
     getMixBeat: () => mockBeat,
+    isCrossfading: () => mockCrossfading,
   };
 });
 
@@ -56,11 +58,16 @@ function MiniplayerHarness() {
 }
 
 function FullscreenHarness() {
-  const { bar, elapsed, remaining, mixLabel } = useScrubber(false);
+  const { bar, elapsed, remaining, qualityLabel, mixLabel } = useScrubber(false);
   return (
     <div>
       <span ref={elapsed} data-testid="fs-elapsed" />
-      <span ref={mixLabel} data-testid="fs-mixlabel" />
+      <span ref={qualityLabel} data-testid="fs-quality">
+        <button type="button">Lossless</button>
+      </span>
+      <span ref={mixLabel} data-testid="fs-mixlabel" className="pointer-events-none opacity-0">
+        Mixing
+      </span>
       <span ref={remaining} data-testid="fs-remaining" />
       <div ref={bar} data-testid="fs-bar" />
     </div>
@@ -72,6 +79,7 @@ let root: Root;
 
 beforeEach(() => {
   mockBeat = { phase: 0.25 };
+  mockCrossfading = false;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -126,5 +134,75 @@ describe('useScrubber Automix timestamp visibility', () => {
       root.render(<FullscreenHarness />);
     });
     expect(host.querySelector('[data-testid="fs-elapsed"]')).not.toBeNull();
+  });
+});
+
+async function settle(ms: number) {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, ms));
+  });
+}
+
+async function waitUntil(check: () => boolean, timeoutMs = 1500) {
+  const deadline = performance.now() + timeoutMs;
+  while (!check()) {
+    if (performance.now() > deadline) throw new Error('timed out waiting for the mix pulse to settle');
+    await settle(20);
+  }
+}
+
+describe('useScrubber quality badge replacement during a mix or crossfade', () => {
+  it('replaces the detected badge with Mixing during a blend and restores it when interrupted', async () => {
+    mockBeat = null;
+    await act(async () => {
+      root.render(<FullscreenHarness />);
+    });
+    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
+    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+    const elapsed = host.querySelector('[data-testid="fs-elapsed"]') as HTMLSpanElement;
+
+    // At rest the real detected quality is alone on the line.
+    expect(quality.style.opacity).toBe('');
+    expect(quality.inert).toBe(false);
+    expect(mixLabel.style.pointerEvents).toBe('');
+
+    mockBeat = { phase: 0.25 };
+    await settle(120);
+    expect(Number(quality.style.opacity)).toBeGreaterThan(0);
+    expect(Number(quality.style.opacity)).toBeLessThan(1);
+    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
+    expect(mixLabel.style.pointerEvents).toBe('auto');
+    expect(quality.inert).toBe(true);
+    expect(Number(elapsed.style.opacity)).toBeLessThan(1);
+
+    // The blend is cut short: the pulse decays on its own, never stuck on Mixing or blank.
+    mockBeat = null;
+    await waitUntil(() => mixLabel.style.opacity === '0');
+    expect(quality.style.opacity).toBe('');
+    expect(quality.inert).toBe(false);
+    expect(mixLabel.style.pointerEvents).toBe('');
+    expect(elapsed.style.opacity).toBe('');
+  });
+
+  it('treats a plain crossfade as mixing even without an Automix beat, and recovers if it stops', async () => {
+    mockBeat = null;
+    mockCrossfading = true;
+    await act(async () => {
+      root.render(<FullscreenHarness />);
+    });
+    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
+    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+
+    await settle(120);
+    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
+    expect(Number(quality.style.opacity)).toBeLessThan(1);
+    expect(quality.inert).toBe(true);
+
+    // Cancelled or failed crossfade: the flag clears and the badge comes back.
+    mockCrossfading = false;
+    await waitUntil(() => mixLabel.style.opacity === '0');
+    expect(quality.style.opacity).toBe('');
+    expect(quality.inert).toBe(false);
+    expect(mixLabel.style.pointerEvents).toBe('');
   });
 });

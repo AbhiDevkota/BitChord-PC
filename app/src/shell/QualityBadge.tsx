@@ -256,17 +256,13 @@ const shine: CSSProperties = {
 export function QualityBadge({ className = '', compact = false }: { className?: string; compact?: boolean }) {
   const stream = usePlayer((s) => s.nowPlaying?.stream ?? null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
-  const mixing = usePlayer((s) => s.mixing);
   const exclusive = usePlayer((s) => s.exclusiveState);
-  const bitPerfect = !mixing && Boolean(exclusive?.active);
+  const bitPerfect = Boolean(exclusive?.active);
   const desktopSettings = useDesktopSettings();
   const exclusiveCaps = useExclusiveCapabilities();
   const bitPerfectPreferred = Boolean(desktopSettings.data?.bitPerfectAudio) && (exclusiveCaps.data?.supported ?? true);
   const upgrading = useUpgrades((s) => !!videoId && s.upgrading.includes(videoId));
-  // Hidden while an Automix blend runs, as on the phone: "Mixing" takes the
-  // badge's place on the line under the seek bar, breathing on the bar's beat,
-  // rather than being read alongside it.
-  const quality = mixing ? null : qualityOf(stream, upgrading);
+  const quality = qualityOf(stream, upgrading);
   const upgradingToBitPerfect = !bitPerfect && quality === 'upgrading' && bitPerfectPreferred;
 
   const [animateBitPerfectEntry, setAnimateBitPerfectEntry] = useState(() => {
