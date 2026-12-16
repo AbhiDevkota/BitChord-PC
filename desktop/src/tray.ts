@@ -18,7 +18,7 @@ import { configSet } from './configStore';
 /**
  * Closing the window can keep BitChord running in the system tray (the menu
  * bar on macOS), still playing; the tray icon brings it back or quits. On by
- * default; the site's Settings page turns it off (web/app/src/desktop.ts).
+ * default; the site's Settings page turns it off (app/src/desktop.ts).
  */
 
 export interface DesktopSettings {

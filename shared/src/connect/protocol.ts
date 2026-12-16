@@ -2,7 +2,7 @@
  * BitChord Connect: the phone and the desktop app on the same network, one
  * playing and the other its remote. The Kotlin half is
  * app/src/main/java/com/music/bitchord/connect/ConnectProtocol.kt; the two are
- * kept field for field, and the crypto (web/desktop/src/connect/crypto.ts,
+ * kept field for field, and the crypto (desktop/src/connect/crypto.ts,
  * ConnectCrypto.kt) byte for byte.
  *
  * The phone listens, the desktop dials: see the Kotlin file for the handshake.

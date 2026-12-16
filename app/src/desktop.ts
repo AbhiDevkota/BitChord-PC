@@ -5,7 +5,7 @@ import type { QueueSource } from '@/playback/queue/timeline';
 import { queryClient } from '@/lib/queryClient';
 
 /**
- * The desktop app's own API (web/desktop/src/preload.ts), present only when
+ * The desktop app's own API (desktop/src/preload.ts), present only when
  * the site runs there. The bridge itself goes through window messages, as
  * with the extension; this is just the app's window behaviour.
  */
@@ -255,7 +255,7 @@ interface DesktopApi {
     stop(): Promise<void>;
     onStateChange(callback: (state: ExclusiveAudioState) => void): () => void;
   };
-  /** BitChord Connect: phones running BitChord on this network (web/desktop/src/connect). */
+  /** BitChord Connect: phones running BitChord on this network (desktop/src/connect). */
   connect?: {
     snapshot(): Promise<ConnectSnapshot | null>;
     set(change: { enabled?: boolean; name?: string | null; form?: 'laptop' | 'desktop' }): Promise<ConnectSnapshot | null>;

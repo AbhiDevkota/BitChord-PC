@@ -9,7 +9,7 @@ import {
 
 /**
  * The desktop app's half of the bridge's relay transport, the one the
- * Firefox extension's content script (web/extension/entrypoints/relay.content.ts)
+ * Firefox extension's content script (extension/entrypoints/relay.content.ts)
  * provides: the page's window messages go to the main process over IPC, and
  * the answers and pushes come back as window messages. The page's own code
  * (detectExtension, relayBridge) is unchanged.
@@ -18,9 +18,9 @@ import {
  */
 
 /**
- * Tells the site it's the desktop app (web/app/src/config.ts), so it doesn't
+ * Tells the site it's the desktop app (app/src/config.ts), so it doesn't
  * ask for the extension, and gives its Settings page the app's own settings
- * (web/app/src/desktop.ts).
+ * (app/src/desktop.ts).
  */
 contextBridge.exposeInMainWorld('bitchordDesktop', {
   platform: process.platform,

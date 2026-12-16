@@ -3,7 +3,7 @@
  * vocal down in interleaved PCM by the open-unmix mask, each bin keeping
  * `1 - (1 - level) * mask` of itself. Plain TypeScript with no imports so the karaoke
  * AudioWorklet can bundle it. Held to the same numbers as the Kotlin
- * (web/fixtures/karaoke-vectors.json); change both together.
+ * (fixtures/karaoke-vectors.json); change both together.
  *
  * Periodic Hann of FFT samples every HOP, frame f centred on sample f * HOP: the model's
  * own front end, so a mask frame lines up with its audio. Output is the input LATENCY

@@ -37,7 +37,7 @@ import { serveConnect } from './connect/ipc';
 
 
 /**
- * BitChord's desktop app: the web player (web/app's build) in a window, with
+ * BitChord's desktop app: the web player (app's build) in a window, with
  * the companion extension's work done here instead of in a browser
  * extension. The page finds it as it finds the Firefox extension, through
  * window messages (preload.ts relays them over IPC), so the site's code is
@@ -89,7 +89,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
-// `gc()` for the page (web/app/src/lib/gc.ts): Automix lets go of ~90 MB
+// `gc()` for the page (app/src/lib/gc.ts): Automix lets go of ~90 MB
 // decodes that an otherwise quiet music player can leave uncollected for
 // minutes. Measured: 273 MB → 123 MB in the page's process.
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
@@ -338,7 +338,7 @@ function showMainWindow(): void {
 
 app.on('second-instance', showMainWindow);
 
-/** The page's Settings → Desktop section (web/app/src/desktop.ts, through preload.ts). */
+/** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
   const update = await setUpTray(() => mainWindow, createMainWindow);
   ipcMain.handle('bitchord-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));

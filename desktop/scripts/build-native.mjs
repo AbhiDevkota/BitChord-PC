@@ -1,4 +1,4 @@
-// Compiles the Bit-Perfect N-API audio engine into web/desktop/out/ on Windows only:
+// Compiles the Bit-Perfect N-API audio engine into desktop/out/ on Windows only:
 //   wasapi_exclusive.cpp -> out/wasapi_exclusive.node (WASAPI Exclusive + Media Foundation)
 // macOS and Linux builds skip it; the app there keeps its shared Chromium output.
 
