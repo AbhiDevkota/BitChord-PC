@@ -27,9 +27,10 @@ export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'samp
  * The badge's short name for a stream: the tier, and the codec when the
  * decoder named one (the phone's NerdStats.codecLabel).
  *
- * Never a fixed word. A FLAC says FLAC, an AAC says AAC, a hi-res stream says
- * Hi-Res Lossless, and the tier's own name is only reached when the decoder named no
- * codec at all. A stream with neither a premium tier nor a codec has no label,
+ * The tier decides the words when it has any: Lossless, Hi-Res Lossless,
+ * Dolby Atmos, Upgrading quality. Only the tiers that name nothing of their own
+ * - an ordinary lossy stream - fall through to the codec the decoder reported
+ * (AAC, MP3, Opus, ...). A stream with neither a tier nor a codec has no label,
  * and the badge draws nothing for it.
  */
 export function qualityLabel(tier: Quality, codec: string | null | undefined): string | null {
@@ -40,7 +41,9 @@ export function qualityLabel(tier: Quality, codec: string | null | undefined): s
     case 'hi-res':
       return 'Hi-Res Lossless';
     case 'lossless':
-      return named ?? 'Lossless';
+      // The tier, not the codec: a FLAC, an ALAC and a WAV are all Lossless,
+      // and naming the container would make the same tier read three ways.
+      return 'Lossless';
     case 'high':
       return named ?? 'High quality';
     case 'upgrading':

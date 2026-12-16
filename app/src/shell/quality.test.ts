@@ -33,21 +33,22 @@ describe('qualityOf (the phone badge)', () => {
 });
 
 describe('qualityLabel (what the badge says)', () => {
-  it('names the codec the decoder reported, never a fixed word', () => {
-    expect(qualityLabel('lossless', 'FLAC')).toBe('FLAC');
-    expect(qualityLabel('lossless', 'ALAC')).toBe('ALAC');
+  it('names the codec for a stream with no premium tier', () => {
     expect(qualityLabel(null, 'AAC')).toBe('AAC');
     expect(qualityLabel(null, 'MP3')).toBe('MP3');
   });
 
   it('keeps the tier names where the tier is the point', () => {
+    // A lossless stream reads as the tier, whatever its container.
+    expect(qualityLabel('lossless', 'FLAC')).toBe('Lossless');
+    expect(qualityLabel('lossless', 'ALAC')).toBe('Lossless');
     expect(qualityLabel('hi-res', 'FLAC')).toBe('Hi-Res Lossless');
     expect(qualityLabel('dolby', 'EC3-JOC')).toBe('Dolby Atmos');
     expect(qualityLabel('upgrading', 'Opus')).toBe('Upgrading quality');
     expect(qualityLabel('high', 'MP3')).toBe('MP3');
   });
 
-  it('falls back to the tier only when no codec was named', () => {
+  it('falls back to a tier name when the decoder named no codec', () => {
     expect(qualityLabel('lossless', null)).toBe('Lossless');
     expect(qualityLabel('high', undefined)).toBe('High quality');
     expect(qualityLabel(null, null)).toBeNull();
