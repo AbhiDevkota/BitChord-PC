@@ -375,7 +375,11 @@ function serveDownloadedCovers(): void {
 }
 
 app.whenReady().then(async () => {
-  ensureAppFolders();
+  try {
+    ensureAppFolders();
+  } catch (error) {
+    console.error('BitChord: failed creating app folders', error);
+  }
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);
   serveDownloadedCovers();
