@@ -131,13 +131,14 @@ jobs:
             exit 1
           fi
 
-      # .rpm needs rpmbuild, the Flatpak target needs flatpak-builder and pulls
-      # its runtime, SDK and Electron BaseApp from Flathub.
+      # .rpm needs rpmbuild, .pacman's fpm needs bsdtar (libarchive-tools), and
+      # the Flatpak target needs flatpak-builder and pulls its runtime, SDK and
+      # Electron BaseApp from Flathub.
       - name: Linux packaging tools
         if: matrix.name == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder rpm
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder libarchive-tools rpm
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
       # macOS with SIGN_MAC: signed with the Developer ID certificate
