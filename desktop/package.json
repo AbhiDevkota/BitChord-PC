@@ -17,6 +17,7 @@
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
     "icon": "node scripts/icon.mjs",
+    "npm-package": "node scripts/npm-package.mjs --pack",
     "aur-recipe": "node scripts/aur.mjs"
   },
   "devDependencies": {
