@@ -23,7 +23,23 @@ vi.mock('@/extension/bridge', () => ({
     },
   }),
 }));
-vi.mock('@/extension/useDiscord', () => ({ useDiscord: () => ({ state: 'checking' }), useDiscordOptions: create(() => ({ options: {} })) }));
+const discordOptions = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = { options: {} as Record<string, unknown>, showAudioQuality: true };
+  return {
+    state,
+    getState: () => state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    set: (change: Partial<typeof state>) => {
+      Object.assign(state, change);
+      for (const listener of listeners) listener();
+    },
+  };
+});
+vi.mock('@/extension/useDiscord', () => ({ useDiscord: () => ({ state: 'checking' }), useDiscordOptions: discordOptions }));
 vi.mock('@/lib/artwork', () => ({ sizedArtwork: (url: string) => url }));
 
 const { startPublisher } = await import('./discordPresence');
@@ -78,6 +94,55 @@ describe('discord presence', () => {
 
     expect(calls).toHaveLength(2);
     expect((calls[1]!.track as { audioQuality: string | null }).audioQuality).toMatch(/^Hi-Res Lossless/);
+  });
+
+  it('leaves the audio quality off the card when Show audio quality is off', async () => {
+    vi.useFakeTimers();
+    calls.length = 0;
+    discordOptions.set({ showAudioQuality: false });
+    audio = Object.assign(new EventTarget(), { currentTime: 0, duration: 200, playbackRate: 1 });
+    player.setState({
+      nowPlaying: {
+        videoId: 'defghijklmn',
+        title: 't',
+        artist: 'a',
+        stream: { codec: 'FLAC', bitDepth: 24, sampleRateHz: 96000, bitrateKbps: 4608, channels: 2 },
+      },
+      status: 'playing',
+    });
+    stop = startPublisher();
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(calls).toHaveLength(1);
+    expect((calls[0]!.track as { audioQuality: string | null }).audioQuality).toBeNull();
+    discordOptions.set({ showAudioQuality: true });
+  });
+
+  it('republishes without the quality when Show audio quality is turned off', async () => {
+    vi.useFakeTimers();
+    calls.length = 0;
+    discordOptions.set({ showAudioQuality: true });
+    audio = Object.assign(new EventTarget(), { currentTime: 0, duration: 200, playbackRate: 1 });
+    player.setState({
+      nowPlaying: {
+        videoId: 'efghijklmno',
+        title: 't',
+        artist: 'a',
+        stream: { codec: 'FLAC', bitDepth: 16, sampleRateHz: 44100, bitrateKbps: 1411, channels: 2 },
+      },
+      status: 'playing',
+    });
+    stop = startPublisher();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(calls).toHaveLength(1);
+    expect((calls[0]!.track as { audioQuality: string | null }).audioQuality).toMatch(/^Lossless/);
+
+    discordOptions.set({ showAudioQuality: false });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(calls).toHaveLength(2);
+    expect((calls[1]!.track as { audioQuality: string | null }).audioQuality).toBeNull();
+    discordOptions.set({ showAudioQuality: true });
   });
 
   it('republishes a seek that buffers before it plays again', async () => {

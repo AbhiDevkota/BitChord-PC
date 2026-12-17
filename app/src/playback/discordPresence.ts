@@ -38,8 +38,9 @@ function nowPlaying(): DiscordNowPlaying | null {
     playbackRate: audio?.playbackRate || 1,
     // Read off the decoder's figures at the moment of the push, so an upgrade
     // that lands mid-track is described as what is now playing. Null for
-    // ordinary lossy streams; the extension puts it on the card as-is.
-    audioQuality: discordAudioQualityLine(np.stream),
+    // ordinary lossy streams, and when "Show audio quality" is off; the
+    // extension puts it on the card as-is.
+    audioQuality: useDiscordOptions.getState().showAudioQuality ? discordAudioQualityLine(np.stream) : null,
   };
 }
 
