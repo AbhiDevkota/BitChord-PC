@@ -109,6 +109,15 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
   return { maximized, fullscreen, toggle };
 }
 
+const MIXING_CHARS = [
+  { ch: 'M', delay: '220ms' },
+  { ch: 'i', delay: '110ms' },
+  { ch: 'x', delay: '0ms' },
+  { ch: 'i', delay: '0ms' },
+  { ch: 'n', delay: '110ms' },
+  { ch: 'g', delay: '220ms' },
+] as const;
+
 /** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
 function Scrubber({ paused = false }: { paused?: boolean }) {
   const { bar, elapsed, remaining, mixLabel, qualityLabel, dragging, handlers } = useScrubber(paused);
@@ -153,10 +162,16 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
             e.stopPropagation();
             useUi.getState().setAutomixOverviewOpen(true);
           }}
-          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 will-change-[opacity,transform] data-active:pointer-events-auto data-active:cursor-pointer"
+          className="pointer-events-none absolute inset-x-0 flex justify-center text-secondary opacity-0 will-change-[opacity,transform] data-active:pointer-events-auto data-active:cursor-pointer"
           aria-hidden="true"
         >
-          Mixing
+          <span className="inline-flex items-baseline text-primary">
+            {MIXING_CHARS.map((c, idx) => (
+              <span key={idx} className="mix-char inline-block will-change-transform motion-reduce:animate-none" style={{ animationDelay: c.delay }}>
+                {c.ch}
+              </span>
+            ))}
+          </span>
         </span>
         <span ref={remaining} />
       </div>

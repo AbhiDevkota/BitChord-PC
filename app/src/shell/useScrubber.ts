@@ -124,7 +124,7 @@ export function useScrubber(pausedByHost = false) {
             if (mix.active && qualityFade < 0.2) qualityLabel.current.dataset.hidden = '';
             else delete qualityLabel.current.dataset.hidden;
           }
-          mixLabel.current.style.opacity = mix.active ? String(mixFade * (0.35 + 0.65 * mix.alpha)) : '0';
+          mixLabel.current.style.opacity = mix.active ? String(mixFade) : '0';
           mixLabel.current.style.transform = mix.active
             ? `translateY(${(1 - mixFade) * -3}px) scale(${0.96 + mixFade * 0.04})`
             : '';
