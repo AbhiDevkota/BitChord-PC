@@ -3,9 +3,11 @@
   "private": true,
   "version": "1.11.0",
   "description": "BitChord for Windows, macOS and Linux",
+  "license": "GPL-3.0-only",
   "author": "Kushagra Singh",
   "homepage": "https://bitchord.kushagrasingh.in",
   "main": "out/main.cjs",
+  "desktopName": "in.bitchord.desktop.desktop",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:app": "node scripts/build.mjs --with-app",
