@@ -1343,6 +1343,10 @@ async function startAt(
   }));
   updateMediaSession(usePlayer.getState().nowPlaying);
   try {
+    const decksReady = getDecks();
+    if (extensionReady()) {
+      void decksReady.then((all) => all[0]?.engine.warm()).catch(() => {});
+    }
     // Prefer Music Only: downloaded tracks play directly from disk without remote swaps.
     if (musicOnlyActive() && !hasLocalDownload(entry.track.videoId) && !entry.track.videoId.startsWith('disk:')) {
       await convertMusicOnly(at);
@@ -1355,7 +1359,7 @@ async function startAt(
         updateMediaSession(usePlayer.getState().nowPlaying);
       }
     }
-    const all = await getDecks();
+    const all = await decksReady;
     const deck = all[active]!;
     all[1 - active]!.engine.stop().catch(() => {});
     deck.gain = 1;
@@ -2622,6 +2626,10 @@ export async function prefetchRestoredTrack(): Promise<void> {
   const startSec = restoredPositionSec ?? 0;
 
   try {
+    const decksReady = getDecks();
+    if (extensionReady()) {
+      void decksReady.then((all) => all[0]?.engine.warm()).catch(() => {});
+    }
     if (musicOnlyActive() && !hasLocalDownload(entry.track.videoId) && !entry.track.videoId.startsWith('disk:')) {
       await convertMusicOnly(index);
       if (token !== loadToken) return;
@@ -2640,7 +2648,7 @@ export async function prefetchRestoredTrack(): Promise<void> {
       }
     }
 
-    const all = await getDecks();
+    const all = await decksReady;
     if (token !== loadToken) return;
     const deck = all[active]!;
     all[1 - active]!.engine.stop().catch(() => {});

@@ -153,6 +153,33 @@ const RETRY_STREAMING_SECONDS = 2;
 /** Waiting longer than this for the first audio means the client's stream isn't going to start. */
 const FIRST_AUDIO_TIMEOUT_MS = 15_000;
 
+let coldStartPending = true;
+let warmPromise: Promise<void> | null = null;
+
+/** Resets cold-start state; intended for unit tests. */
+export function resetColdStartForTests(): void {
+  coldStartPending = true;
+}
+
+/**
+ * Warms YouTube Music sessions, BotGuard, and desktop addons in parallel
+ * before the first track is requested so cold-start playback starts faster.
+ */
+export function warmYouTubePlayback(): Promise<void> {
+  warmPromise ??= (async () => {
+    const tasks: Promise<unknown>[] = [
+      getInnertube(),
+      botguard.init().catch((error: unknown) => trackLog.w(`BotGuard warm-up failed: ${String(error)}`)),
+    ];
+    if (premiumRouteActive()) tasks.push(getSignedInnertube().catch(() => {}));
+    if (config.desktop) tasks.push(ensureAddonsLoaded().catch(() => {}));
+    await Promise.allSettled(tasks);
+  })().finally(() => {
+    warmPromise = null;
+  });
+  return warmPromise;
+}
+
 /**
  * YouTube playback in the browser (prompt §5.2): a player request through
  * YouTube.js, then audio only through Shaka, from the response's direct URLs
@@ -389,9 +416,8 @@ export class YouTubeEngine {
 
   /** Pays the cold costs before the first tap (InnerTubeXResolver.warm): the session, the player script, BotGuard. */
   async warm(): Promise<void> {
-    this.yt ??= await getInnertube();
-    if (premiumRouteActive()) void getSignedInnertube().catch(() => {});
-    await botguard.init().catch((error: unknown) => trackLog.w(`BotGuard warm-up failed: ${String(error)}`));
+    await warmYouTubePlayback();
+    this.yt ??= await getInnertube().catch(() => null);
   }
 
   /**
@@ -447,14 +473,23 @@ export class YouTubeEngine {
       const exclusiveRequested = await isExclusiveAudioRequested();
       this.checkCurrent(generation);
       const direct = useAddons.getState().directSourceStream && !inParty;
+      // On app cold start, start YouTube Music fast instead of stalling on slow addon init/buffering,
+      // then hand the background lookup to secondLook for seamless crossfade once verified.
+      const fastColdStart = Boolean(coldStartPending && lookup && meta && !isVideo);
+      if (fastColdStart) {
+        trackLog.d('cold start: starting YouTube fast while resolving addon copy in background', videoId);
+      }
       let addonFailed = false;
-      if (lookup && meta && direct) {
+      if (lookup && meta && direct && !fastColdStart) {
         if (exclusiveRequested) {
           // Bit-Perfect mode: play immediately as usual until lossless finishes resolving & buffering,
           // unless the addon copy already answered instantaneously.
           if (lookup.settled && lookup.value) {
             const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started);
-            if (fromAddon) return fromAddon;
+            if (fromAddon) {
+              coldStartPending = false;
+              return fromAddon;
+            }
             addonFailed = true;
           }
         } else {
@@ -463,7 +498,10 @@ export class YouTubeEngine {
           this.checkCurrent(generation);
           if (resolved) {
             const fromAddon = await this.playAddon(player, videoId, resolved, meta, startSec, autoplay, generation, started);
-            if (fromAddon) return fromAddon;
+            if (fromAddon) {
+              coldStartPending = false;
+              return fromAddon;
+            }
             addonFailed = true;
           } else if (!lookup.settled) {
             trackLog.w(`no addon answered within ${LOOKUP_TIMEOUT_MS / 1000}s; starting on YouTube, still looking`, videoId);
@@ -472,12 +510,11 @@ export class YouTubeEngine {
       }
       this.proxyMedia = false;
       this.addonPlaying = null;
-      this.yt ??= await timed('InnerTube session', videoId, getInnertube);
       void botguard.init().catch((error: unknown) => trackLog.w(`BotGuard init failed: ${String(error)}`, videoId));
 
       const skip = new Set<PlayerClientName>();
       let lastError: unknown = null;
-      let yt = this.yt;
+      let yt: Innertube;
       let signed = false;
       // YouTube Premium audio: only a signed-in session is offered itag 774
       // (~256 kbps Opus), so ask as the signed-in user first. If that route
@@ -485,13 +522,22 @@ export class YouTubeEngine {
       let premiumRoute = premiumRouteActive();
       if (premiumRoute) {
         trackLog.i('YouTube Premium audio: asking signed in', videoId);
+        // Warm anonymous session concurrently so any Premium fallback doesn't pay a second cold wait.
+        void getInnertube()
+          .then((anon) => {
+            this.yt ??= anon;
+          })
+          .catch(() => {});
         yt = await timed('signed-in InnerTube session', videoId, getSignedInnertube);
         signed = true;
+      } else {
+        yt = this.yt ??= await timed('InnerTube session', videoId, getInnertube);
       }
-      const leavePremiumRoute = (why: string) => {
+      const leavePremiumRoute = async (why: string) => {
         trackLog.w(`YouTube Premium route failed (${why}); asking anonymously`, videoId);
         premiumRoute = false;
-        yt = this.yt!;
+        this.yt ??= await timed('InnerTube session', videoId, getInnertube);
+        yt = this.yt;
         signed = false;
         skip.clear();
       };
@@ -501,7 +547,7 @@ export class YouTubeEngine {
           resolved = await timed('player request', videoId, () => resolvePlayer(yt, videoId, skip, signed));
         } catch (error) {
           if (premiumRoute) {
-            leavePremiumRoute(describe(error));
+            await leavePremiumRoute(describe(error));
             attempt = -1;
             continue;
           }
@@ -517,14 +563,19 @@ export class YouTubeEngine {
         }
         this.checkCurrent(generation);
         // Direct Source Stream off: whichever answered first plays. An addon
-        // that already has the track beats YouTube to the first note.
-        if (lookup && meta && !direct && !addonFailed && lookup.value) {
+        // that already has the track beats YouTube to the first note (skipped during
+        // cold start so fast YouTube starts immediately and secondLook fuses seamlessly).
+        if (lookup && meta && !direct && !fastColdStart && !addonFailed && lookup.value) {
           const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started);
-          if (fromAddon) return fromAddon;
+          if (fromAddon) {
+            coldStartPending = false;
+            return fromAddon;
+          }
           addonFailed = true;
         }
         try {
           const track = await this.startStream(player, resolved, startSec, autoplay, generation);
+          coldStartPending = false;
           trackLog.i(
             `playing via ${track.client}, ${track.format}, first audio after ${Math.round(performance.now() - started)}ms`,
             videoId,
@@ -552,8 +603,19 @@ export class YouTubeEngine {
           skip.add(resolved.client);
           excludeClient(videoId, resolved.client, `streaming failed: ${describe(error)}`, resolved.signed);
           if (premiumRoute && attempt === CLIENT_ATTEMPTS - 1) {
-            leavePremiumRoute(describe(error));
+            await leavePremiumRoute(describe(error));
             attempt = -1;
+          }
+        }
+      }
+      if (fastColdStart && lookup && meta && !addonFailed) {
+        const fallbackAddon = await Promise.race([lookup.promise, sleep(LOOKUP_TIMEOUT_MS).then(() => null)]);
+        this.checkCurrent(generation);
+        if (fallbackAddon) {
+          const fromAddon = await this.playAddon(player, videoId, fallbackAddon, meta, startSec, autoplay, generation, started);
+          if (fromAddon) {
+            coldStartPending = false;
+            return fromAddon;
           }
         }
       }
