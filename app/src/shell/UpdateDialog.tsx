@@ -38,7 +38,7 @@ const INSTALL_HINT: Record<UpdateSnapshot['installKind'], string> = {
   rpm: 'Your package installer will open to finish the update.',
   flatpak: 'Update it from your software center, or run flatpak update.',
   pacman: 'Update it with your package manager: paru -S bitchord-bin for the AUR package, or pacman -U with the new .pacman file.',
-  npm: 'Update it by running npm install -g bitchord@latest.',
+  npm: 'Update it by running npm install -g bitchord-desktop@latest.',
 };
 
 /** For installs that update through their own tool, when there is no installer to download. */

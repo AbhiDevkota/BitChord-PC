@@ -1,11 +1,11 @@
-// Makes the npm package (bitchord) from a built desktop app (out/ and
+// Makes the npm package (bitchord-desktop) from a built desktop app (out/ and
 // renderer/): the app's files, a small launcher, and electron as a dependency.
-// `npm install -g bitchord` puts `bitchord` on PATH; `npx bitchord` runs it
+// `npm install -g bitchord-desktop` puts `bitchord` on PATH; `npx bitchord-desktop` runs it
 // without installing. The launcher sets BITCHORD_INSTALL_KIND=npm so the
 // update dialog points at npm (desktop/src/updateRelease.ts).
 //
 //   node scripts/npm-package.mjs           stage release/npm/
-//   node scripts/npm-package.mjs --pack    also write release/bitchord-<version>.tgz
+//   node scripts/npm-package.mjs --pack    also write release/bitchord-desktop-<version>.tgz
 
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,7 +45,7 @@ let electron;
 try {
   electron = require('electron');
 } catch (error) {
-  console.error('BitChord: Electron is missing. Reinstall it with: npm install -g bitchord');
+  console.error('BitChord: Electron is missing. Reinstall it with: npm install -g bitchord-desktop');
   throw error;
 }
 if (typeof electron !== 'string') {
@@ -80,17 +80,17 @@ its Electron runtime, and puts \`bitchord\` on your PATH.
 
 ## Run
 
-    npm install -g bitchord
+    npm install -g bitchord-desktop
     bitchord
 
-Or without installing: \`npx bitchord\`.
+Or without installing: \`npx bitchord-desktop\`.
 
 On Linux, if the Electron sandbox is unavailable (some containers and
 distributions that restrict unprivileged user namespaces), run
 \`bitchord --no-sandbox\`.
 
 Settings and downloads live in \`Music/BitChord\`. Update with
-\`npm install -g bitchord@latest\`.
+\`npm install -g bitchord-desktop@latest\`.
 
 Other installers (Windows, macOS, .deb, .rpm, Arch/AUR, Flatpak) and the
 source: https://github.com/${repoSlug}
@@ -100,7 +100,7 @@ License: GPL-3.0-only, see LICENSE.
 writeFileSync(`${stage}/README.md`, readme);
 
 const manifest = {
-  name: 'bitchord',
+  name: 'bitchord-desktop',
   // The packaged app's package.json says @bitchord/desktop, and Electron uses
   // that name for userData (~/.config/@bitchord/desktop). Keep the same
   // folder so settings and addons carry over between installs.
@@ -125,10 +125,10 @@ const manifest = {
 };
 writeFileSync(`${stage}/package.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
-console.log(`release/npm/ (bitchord ${pkg.version})`);
+console.log(`release/npm/ (bitchord-desktop ${pkg.version})`);
 
 if (process.argv.includes('--pack')) {
   mkdirSync(release, { recursive: true });
   execFileSync('npm', ['pack', '--pack-destination', release], { cwd: stage, stdio: 'inherit' });
-  console.log(`release/bitchord-${pkg.version}.tgz`);
+  console.log(`release/bitchord-desktop-${pkg.version}.tgz`);
 }

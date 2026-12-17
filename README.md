@@ -83,7 +83,7 @@ Looking for the phone, TV or watch app? It lives in **[kushagrasinghx/BitChord](
 Linux releases include an AppImage, `.deb`, `.rpm`, pacman (`.pacman`) and Flatpak (`.flatpak`) build for x64. On Arch, install the AUR package with `paru -S bitchord-bin`. The app is also on npm:
 
 ```bash
-npm install -g bitchord
+npm install -g bitchord-desktop
 bitchord
 ```
 

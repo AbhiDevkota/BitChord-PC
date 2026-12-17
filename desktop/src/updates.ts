@@ -32,7 +32,7 @@ import {
  * - Linux .deb and .rpm: handed to the system's package installer.
  * - Flatpak, pacman/AUR and npm installs: not replaced here; the dialog points
  *   at their own update tool (flatpak update, paru -S bitchord-bin or
- *   pacman -U, npm install -g bitchord@latest).
+ *   pacman -U, npm install -g bitchord-desktop@latest).
  */
 
 export type UpdateDownload =

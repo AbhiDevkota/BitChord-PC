@@ -124,7 +124,7 @@ describe('SoftwareUpdateHost', () => {
     const cases = [
       ['flatpak', 'flatpak update'],
       ['pacman', 'paru -S bitchord-bin'],
-      ['npm', 'npm install -g bitchord@latest'],
+      ['npm', 'npm install -g bitchord-desktop@latest'],
     ] as const;
     for (const [installKind, updateWith] of cases) {
       const base = snapshot();
