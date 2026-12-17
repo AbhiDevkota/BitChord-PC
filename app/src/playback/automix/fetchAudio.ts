@@ -42,6 +42,7 @@ export interface FetchAudioOptions {
 /** googlevideo serves a direct URL in ranges; Android (vivi/InnerTubeX) asks for 512 KiB–1 MiB at a time. */
 const CHUNK_BYTES = 1024 * 1024;
 const MAX_BYTES = 40 * 1024 * 1024;
+const ADDON_MAX_BYTES = 160 * 1024 * 1024;
 const MAX_REFUSALS = 2;
 
 function totalFromContentRange(header: string | null): number {
@@ -423,7 +424,7 @@ export async function fetchAddonTrackAudio(
   videoId: string,
   tags: { title?: string; artist?: string | null },
   signal?: AbortSignal,
-  maxBytes = MAX_BYTES,
+  maxBytes = ADDON_MAX_BYTES,
 ): Promise<TrackAudio> {
   const stream = isAddonKey(videoId)
     ? await streamForKey(videoId, { fresh: true })
