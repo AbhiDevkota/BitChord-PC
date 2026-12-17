@@ -16,7 +16,8 @@
     "dist": "node scripts/build.mjs --with-app && electron-builder --publish never",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
-    "icon": "node scripts/icon.mjs"
+    "icon": "node scripts/icon.mjs",
+    "aur-recipe": "node scripts/aur.mjs"
   },
   "devDependencies": {
     "@bitchord/shared": "workspace:*",
