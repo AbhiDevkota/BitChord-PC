@@ -170,6 +170,7 @@ export class YouTubeEngine {
   private yt: Innertube | null = null;
   private generation = 0;
   private loading = false;
+  private reverting = false;
   private current: { videoId: string; client: PlayerClientName; signed: boolean } | null = null;
   /** The response the playing track streams from, when it has direct URLs; the video picture comes from it too. */
   private direct: ResolvedPlayer | null = null;
@@ -214,6 +215,8 @@ export class YouTubeEngine {
   onRecovered: (track: LoadedTrack) => void = () => {};
   /** Optional dual-deck equal-power crossfade hook for upgrading seamlessly from normal to lossless. */
   onMergeSource: ((videoId: string, meta: TrackMeta, stream: ResolvedAddonStream) => Promise<SourceMergeResult>) | null = null;
+  /** Optional dual-deck equal-power crossfade hook for reverting from an addon stream back to YouTube without silence. */
+  onRevertSource: ((videoId: string, meta: TrackMeta | null) => Promise<SourceMergeResult>) | null = null;
 
   isExclusiveActive(): boolean {
     return this.exclusiveSession !== null;
@@ -387,6 +390,7 @@ export class YouTubeEngine {
   /** Pays the cold costs before the first tap (InnerTubeXResolver.warm): the session, the player script, BotGuard. */
   async warm(): Promise<void> {
     this.yt ??= await getInnertube();
+    if (premiumRouteActive()) void getSignedInnertube().catch(() => {});
     await botguard.init().catch((error: unknown) => trackLog.w(`BotGuard warm-up failed: ${String(error)}`));
   }
 
@@ -906,9 +910,24 @@ export class YouTubeEngine {
    */
   revertToOriginal(): boolean {
     const playing = this.addonPlaying;
-    if (!playing || isAddonKey(playing.key) || this.loading) return false;
+    if (!playing || isAddonKey(playing.key) || this.loading || this.reverting) return false;
     pin(playing.key);
     trackLog.i('reverted to the original by hand', playing.key);
+    if (this.onRevertSource && !this.isExclusiveActive()) {
+      this.reverting = true;
+      void this.onRevertSource(playing.key, playing.meta)
+        .then((result) => {
+          if (result === 'unavailable' && this.addonPlaying?.key === playing.key) {
+            this.resumeOnYouTube(playing.key, playing.meta, this.currentTimeSec(), !this.isPaused());
+          } else if (result === 'failed') {
+            unpin(playing.key);
+          }
+        })
+        .finally(() => {
+          this.reverting = false;
+        });
+      return true;
+    }
     this.resumeOnYouTube(playing.key, playing.meta, this.currentTimeSec(), !this.isPaused());
     return true;
   }

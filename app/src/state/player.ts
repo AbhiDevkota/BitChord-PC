@@ -397,6 +397,7 @@ function getDecks(): Promise<Deck[]> {
         syncAutomix();
       };
       engine.onMergeSource = (videoId, meta, stream) => swapSourceUpgrade(deck, videoId, meta, stream);
+      engine.onRevertSource = (videoId, meta) => swapRevertToYouTube(deck, videoId, meta);
       bindElement(deck, n);
       return deck;
     });
@@ -1456,6 +1457,7 @@ function afterTrackStarted() {
     });
   }
   void refillAutoplay();
+  if (extensionReady() && decks?.[0]) void decks[0].engine.warm().catch(() => {});
   warmNextAddonSearch();
   scheduleNextPrefetch();
 }
@@ -2017,11 +2019,11 @@ export function waitForAudioSeek(audio: HTMLAudioElement, targetSec: number, tim
   });
 }
 
-async function swapSourceUpgrade(
+async function crossfadeToBackDeck(
   fromDeck: Deck,
   videoId: string,
-  meta: TrackMeta,
-  stream: ResolvedAddonStream,
+  logMessage: (initialAt: number) => string,
+  loadBack: (back: Deck, initialAt: number) => Promise<LoadedTrack>,
 ): Promise<SourceMergeResult> {
   if (!decks || decks[active] !== fromDeck || fade || graph?.dj.mixing || mixLoaded) {
     return 'unavailable';
@@ -2035,11 +2037,11 @@ async function swapSourceUpgrade(
   applyVolumes();
 
   const initialAt = front.audio.currentTime;
-  trackLog.i(`merging ${summary(stream.format)} from ${stream.sourceName} via equal-power crossfade at ${initialAt.toFixed(1)}s`, videoId);
+  trackLog.i(logMessage(initialAt), videoId);
 
   let track: LoadedTrack;
   try {
-    track = await back.engine.loadAddonStream(videoId, stream, meta, initialAt, false);
+    track = await loadBack(back, initialAt);
   } catch (error) {
     if (fade?.token === token) {
       fade = null;
@@ -2156,6 +2158,33 @@ async function swapSourceUpgrade(
   };
   step();
   return 'merged';
+}
+
+async function swapSourceUpgrade(
+  fromDeck: Deck,
+  videoId: string,
+  meta: TrackMeta,
+  stream: ResolvedAddonStream,
+): Promise<SourceMergeResult> {
+  return crossfadeToBackDeck(
+    fromDeck,
+    videoId,
+    (at) => `merging ${summary(stream.format)} from ${stream.sourceName} via equal-power crossfade at ${at.toFixed(1)}s`,
+    (back, at) => back.engine.loadAddonStream(videoId, stream, meta, at, false),
+  );
+}
+
+async function swapRevertToYouTube(
+  fromDeck: Deck,
+  videoId: string,
+  meta: TrackMeta | null,
+): Promise<SourceMergeResult> {
+  return crossfadeToBackDeck(
+    fromDeck,
+    videoId,
+    (at) => `reverting to YouTube via equal-power crossfade at ${at.toFixed(1)}s`,
+    (back, at) => back.engine.load(videoId, { startSec: at, autoplay: false, meta, youtubeOnly: true }),
+  );
 }
 
 function applyTrack(track: LoadedTrack, from?: Track, aliasVideoIds?: string[]) {

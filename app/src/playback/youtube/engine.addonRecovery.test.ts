@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const addonStreamForMock = vi.fn();
 const clearAddonLookupsMock = vi.fn();
+const pinMock = vi.fn();
+const unpinMock = vi.fn();
 const refuseUpgradesMock = vi.fn();
 
 vi.mock('shaka-player/dist/shaka-player.compiled', () => ({
@@ -40,11 +42,11 @@ vi.mock('@/addons/upgrade', () => ({
   endUpgrade: vi.fn(),
   isPinned: () => false,
   noteNothingBetter: vi.fn(),
-  pin: vi.fn(),
+  pin: (...args: unknown[]) => pinMock(...args),
   refuseUpgrades: (...args: unknown[]) => refuseUpgradesMock(...args),
   sameRecording: () => true,
   targetDuration: () => 200,
-  unpin: vi.fn(),
+  unpin: (...args: unknown[]) => unpinMock(...args),
   upgradesRefused: () => false,
   useUpgrades: { getState: () => ({ upgrading: [] }) },
   worthSwapping: () => true,
@@ -114,6 +116,8 @@ describe('YouTubeEngine addon recovery', () => {
   beforeEach(() => {
     addonStreamForMock.mockReset();
     clearAddonLookupsMock.mockReset();
+    pinMock.mockReset();
+    unpinMock.mockReset();
     refuseUpgradesMock.mockReset();
   });
 
@@ -179,5 +183,26 @@ describe('YouTubeEngine addon recovery', () => {
     expect(clearAddonLookupsMock).toHaveBeenCalledTimes(1);
     expect(refuseUpgradesMock).toHaveBeenCalledWith('vid-1');
     expect(loadMock).toHaveBeenCalledWith('vid-1', expect.objectContaining({ startSec: 42.5, autoplay: true, youtubeOnly: true }));
+  });
+
+  it('uses onRevertSource crossfade hook for revertToOriginal and unpins on failed revert', async () => {
+    const engine = new YouTubeEngine(makeAudio());
+    const meta = { title: 'Song', artist: 'Artist', album: null, durationSec: 200, artworkUrl: null };
+    Object.assign(engine as unknown as Record<string, unknown>, {
+      addonPlaying: { key: 'vid-1', meta, retried: false },
+    });
+
+    let resolveHook!: (v: 'merged' | 'failed') => void;
+    const revertHook = vi.fn(() => new Promise<'merged' | 'failed'>((r) => (resolveHook = r)));
+    engine.onRevertSource = revertHook;
+
+    expect(engine.revertToOriginal()).toBe(true);
+    // Duplicate click while revert is in flight is ignored.
+    expect(engine.revertToOriginal()).toBe(false);
+    expect(pinMock).toHaveBeenCalledWith('vid-1');
+    expect(revertHook).toHaveBeenCalledWith('vid-1', meta);
+
+    resolveHook('failed');
+    await vi.waitFor(() => expect(unpinMock).toHaveBeenCalledWith('vid-1'));
   });
 });
