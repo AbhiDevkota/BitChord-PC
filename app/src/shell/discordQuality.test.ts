@@ -19,6 +19,12 @@ describe('discord audio quality line', () => {
     expect(discordAudioQualityLine(stats())).toBe(
       'Lossless · FLAC · 1411 kbps · 16-bit · 44.1 kHz · Stereo',
     );
+    expect(discordAudioQualityLine(stats({ codec: 'PCM', bitDepth: null }))).toBe(
+      'Lossless · PCM · 1411 kbps · 44.1 kHz · Stereo',
+    );
+    expect(discordAudioQualityLine(stats({ codec: null, bitDepth: 24, sampleRateHz: 96_000 }))).toBe(
+      'Hi-Res Lossless · 1411 kbps · 24-bit · 96.0 kHz · Stereo',
+    );
   });
 
   it('calls anything past CD quality Hi-Res Lossless', () => {

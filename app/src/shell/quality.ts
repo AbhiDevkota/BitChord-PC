@@ -14,7 +14,9 @@ export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'samp
   const codec = stream?.codec?.toLowerCase().replace(/[\s_]+/g, '-') ?? null;
   const dolby = !!codec && (isDolbyAtmos({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) || codec.includes('dolby'));
   if (dolby) return 'dolby';
-  const lossless = !!codec && isLossless({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) === true;
+  const lossless =
+    (typeof stream?.bitDepth === 'number' && stream.bitDepth > 0) ||
+    (!!codec && isLossless({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) === true);
   if (upgrading && !lossless) return 'upgrading';
   if (lossless) return (stream!.bitDepth ?? 0) > HI_RES_BITS || (stream!.sampleRateHz ?? 0) > HI_RES_RATE_HZ ? 'hi-res' : 'lossless';
   if ((stream?.bitrateKbps ?? 0) >= HI_QUALITY_KBPS) return 'high';
