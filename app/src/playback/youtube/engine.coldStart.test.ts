@@ -11,8 +11,13 @@ const botguardInitMock = vi.fn(async () => {});
 const sameRecordingMock = vi.fn(() => true);
 const worthSwappingMock = vi.fn(() => true);
 
+const refuseUpgradesMock = vi.fn();
+
 let directSourceStreamFlag = true;
 let playFromAddonsFlag = true;
+let exclusiveAudioRequestedFlag = false;
+let eligibleExclusiveFlag = false;
+const startExclusiveForAddonMock = vi.fn();
 
 vi.mock('@/config', () => ({
   config: {
@@ -87,7 +92,7 @@ vi.mock('@/addons/upgrade', () => ({
   isPinned: () => false,
   noteNothingBetter: vi.fn(),
   pin: vi.fn(),
-  refuseUpgrades: vi.fn(),
+  refuseUpgrades: (...args: unknown[]) => refuseUpgradesMock(...args),
   sameRecording: (...args: unknown[]) => (sameRecordingMock as (...a: unknown[]) => boolean)(...args),
   targetDuration: (metaDur: number | null, playingDur: number | null) => metaDur ?? playingDur,
   unpin: vi.fn(),
@@ -98,13 +103,13 @@ vi.mock('@/addons/upgrade', () => ({
 
 vi.mock('@/playback/exclusiveTransport', () => ({
   clearExclusiveFallbackReason: vi.fn(),
-  isEligibleAddonStreamForExclusive: () => false,
-  isExclusiveAudioRequested: async () => false,
+  isEligibleAddonStreamForExclusive: () => eligibleExclusiveFlag,
+  isExclusiveAudioRequested: async () => exclusiveAudioRequestedFlag,
   openExclusivePreparedPayload: vi.fn(),
   prepareExclusiveAddonPayload: vi.fn(),
   releaseExclusiveSession: vi.fn(),
   setActiveExclusivePlayhead: vi.fn(),
-  startExclusiveForAddon: vi.fn(),
+  startExclusiveForAddon: (...args: unknown[]) => startExclusiveForAddonMock(...args),
 }));
 
 vi.mock('./innertube', () => ({
@@ -198,6 +203,10 @@ describe('YouTubeEngine cold-start fast playback + background addon fusion', () 
     resetColdStartForTests();
     directSourceStreamFlag = true;
     playFromAddonsFlag = true;
+    exclusiveAudioRequestedFlag = false;
+    eligibleExclusiveFlag = false;
+    refuseUpgradesMock.mockClear();
+    startExclusiveForAddonMock.mockClear();
     addonStreamForMock.mockReset();
     ensureAddonsLoadedMock.mockClear();
     activeAddonsMock.mockReturnValue([{ id: 'cfg-1', label: 'TestAddon' }]);
@@ -299,6 +308,106 @@ describe('YouTubeEngine cold-start fast playback + background addon fusion', () 
     engine.promotePrefetched();
     await vi.waitFor(() => {
       expect(mergeMock).toHaveBeenCalledWith('vid-cold', meta, sampleStream);
+    });
+  });
+
+  it('pre-fetches addon Hi-Res directly when preferAddonWaitMs is set even with Direct Source Stream off', async () => {
+    directSourceStreamFlag = false;
+    addonStreamForMock.mockResolvedValue(sampleStream);
+
+    const engine = new YouTubeEngine(makeAudio());
+    const startAddonMock = vi.fn(async () => sampleLoaded('TestAddon', 'addon'));
+    const startStreamMock = vi.fn(async () => sampleLoaded('VISIONOS', 'direct'));
+    Object.assign(engine as unknown as Record<string, unknown>, {
+      ensurePlayer: vi.fn(async () => ({ unload: vi.fn(async () => {}) })),
+      startAddonStream: startAddonMock,
+      startStream: startStreamMock,
+    });
+
+    // Clear initial cold-start gate first.
+    await engine.load('vid-cold', { autoplay: true, meta });
+    startAddonMock.mockClear();
+    startStreamMock.mockClear();
+
+    const preloaded = await engine.load('vid-next', {
+      autoplay: false,
+      prefetch: true,
+      preferAddonWaitMs: 5000,
+      allowExclusive: false,
+      meta,
+    });
+    expect(preloaded.client).toBe('TestAddon');
+    expect(startAddonMock).toHaveBeenCalledWith(expect.anything(), 'vid-next', sampleStream, meta, 0, false, expect.any(Number), false);
+    expect(startStreamMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps addon playback on shared <audio> when allowExclusive is false even if Bit-Perfect is enabled', async () => {
+    directSourceStreamFlag = true;
+    exclusiveAudioRequestedFlag = true;
+    eligibleExclusiveFlag = true;
+    addonStreamForMock.mockResolvedValue(sampleStream);
+
+    const engine = new YouTubeEngine(makeAudio());
+    const startStreamMock = vi.fn(async () => sampleLoaded('VISIONOS', 'direct'));
+    Object.assign(engine as unknown as Record<string, unknown>, {
+      ensurePlayer: vi.fn(async () => ({ unload: vi.fn(async () => {}), load: vi.fn(async () => {}), seekRange: () => ({ start: 0, end: 200 }), getVariantTracks: () => [] })),
+      startStream: startStreamMock,
+      firstAudio: vi.fn(async () => {}),
+    });
+
+    // Clear initial cold-start gate first.
+    await engine.load('vid-cold', { autoplay: true, meta });
+    startStreamMock.mockClear();
+
+    const preloaded = await engine.load('vid-next', {
+      autoplay: false,
+      prefetch: true,
+      preferAddonWaitMs: 5000,
+      allowExclusive: false,
+      meta,
+    });
+    expect(preloaded.client).toBe('TestAddon');
+    expect(startExclusiveForAddonMock).not.toHaveBeenCalled();
+    expect(startStreamMock).not.toHaveBeenCalled();
+
+    exclusiveAudioRequestedFlag = false;
+    eligibleExclusiveFlag = false;
+  });
+
+  it('defers seamless upgrade instead of hard-cutting or refusing when onMergeSource returns unavailable during a mix', async () => {
+    let resolveAddon!: (value: typeof sampleStream | null) => void;
+    addonStreamForMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveAddon = resolve;
+          }),
+      )
+      .mockResolvedValue(sampleStream);
+
+    const engine = new YouTubeEngine(makeAudio());
+    const startAddonMock = vi.fn(async () => sampleLoaded('TestAddon', 'addon'));
+    const mergeMock = vi.fn<() => Promise<'unavailable' | 'merged'>>().mockResolvedValueOnce('unavailable').mockResolvedValueOnce('merged');
+    engine.onMergeSource = mergeMock;
+    Object.assign(engine as unknown as Record<string, unknown>, {
+      ensurePlayer: vi.fn(async () => ({ unload: vi.fn(async () => {}) })),
+      startStream: vi.fn(async () => sampleLoaded('VISIONOS', 'direct')),
+      startAddonStream: startAddonMock,
+    });
+
+    await engine.load('vid-cold', { autoplay: true, meta });
+    resolveAddon(sampleStream);
+    await vi.waitFor(() => {
+      expect(mergeMock).toHaveBeenCalledTimes(1);
+    });
+    // Must not hard-cut via startAddonStream or refuse upgrades when deferred.
+    expect(startAddonMock).not.toHaveBeenCalled();
+    expect(refuseUpgradesMock).not.toHaveBeenCalled();
+
+    // Once the mix finishes and promotes the deferred upgrade, it merges cleanly.
+    engine.promotePrefetched();
+    await vi.waitFor(() => {
+      expect(mergeMock).toHaveBeenCalledTimes(2);
     });
   });
 

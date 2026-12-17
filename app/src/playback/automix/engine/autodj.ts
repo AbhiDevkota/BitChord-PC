@@ -573,7 +573,6 @@ export class AutoDJ {
       // releases itself once that is played out
       this.settling = blend.to;
       releaseWhenSettled(blend.to, () => this.settling === blend.to);
-      this.host.finished();
     }
     if (this.currentKey) this.history.unshift(this.currentKey);
     if (this.nextKey) this.history.unshift(this.nextKey);
@@ -587,6 +586,7 @@ export class AutoDJ {
     this.candidates = [];
 
     this.state = 'playing';
+    if (blend) this.host.finished();
   }
 
   private push(): void {

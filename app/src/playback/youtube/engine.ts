@@ -114,6 +114,10 @@ export interface LoadOptions {
   isVideo?: boolean;
   /** True when preloading onto the spare deck while another track plays: defers mid-song upgrades until promoted. */
   prefetch?: boolean;
+  /** On background preloads (e.g. Automix), wait up to this many ms for an addon even when Direct Source Stream is off. */
+  preferAddonWaitMs?: number;
+  /** False when Web Audio mixing (Automix) requires the <audio> deck rather than Bit-Perfect exclusive hardware output. */
+  allowExclusive?: boolean;
 }
 
 /** One track's addon lookup, shared between the start of playback and its second look. */
@@ -232,6 +236,8 @@ export class YouTubeEngine {
     kbps: number | null;
     inFlight: Promise<ResolvedAddonStream | null> | null;
   } | null = null;
+  /** Whether the current load / deferred upgrade permits WASAPI Exclusive hardware takeover. */
+  private allowExclusive = true;
   /** Stops the loaded track's addon lookup and second look; a new load, a stop, or a revert ends them. */
   private trackAbort: AbortController | null = null;
   private preferredCodecs: string[];
@@ -427,10 +433,21 @@ export class YouTubeEngine {
    */
   async load(
     videoId: string,
-    { startSec = 0, autoplay = true, meta = null, inParty = false, youtubeOnly = false, isVideo = false, prefetch = false }: LoadOptions = {},
+    {
+      startSec = 0,
+      autoplay = true,
+      meta = null,
+      inParty = false,
+      youtubeOnly = false,
+      isVideo = false,
+      prefetch = false,
+      preferAddonWaitMs = 0,
+      allowExclusive = true,
+    }: LoadOptions = {},
   ): Promise<LoadedTrack> {
     const generation = ++this.generation;
     this.loading = true;
+    this.allowExclusive = allowExclusive;
     this.abandonTrack();
     const started = performance.now();
     trackLog.i(`loading at ${startSec.toFixed(1)}s`, videoId);
@@ -465,12 +482,12 @@ export class YouTubeEngine {
         const resolved = await timed('addon stream', videoId, () => streamForKey(videoId));
         this.checkCurrent(generation);
         if (!resolved) throw new UnplayableError('The addon has no stream for this track');
-        return await this.startAddonStream(player, videoId, resolved, meta, startSec, autoplay, generation);
+        return await this.startAddonStream(player, videoId, resolved, meta, startSec, autoplay, generation, allowExclusive);
       }
       // A YouTube Music track: its addon copy is looked for from the start
       // (SourceResolver). A track put back on YouTube's own copy isn't.
       const lookup = meta && config.desktop && !youtubeOnly && !isVideo && !isPinned(videoId) ? this.lookUp(meta) : null;
-      const exclusiveRequested = await isExclusiveAudioRequested();
+      const exclusiveRequested = allowExclusive ? await isExclusiveAudioRequested() : false;
       this.checkCurrent(generation);
       const direct = useAddons.getState().directSourceStream && !inParty;
       // On app cold start, start YouTube Music fast instead of stalling on slow addon init/buffering,
@@ -480,31 +497,39 @@ export class YouTubeEngine {
         trackLog.d('cold start: starting YouTube fast while resolving addon copy in background', videoId);
       }
       let addonFailed = false;
-      if (lookup && meta && direct && !fastColdStart) {
-        if (exclusiveRequested) {
+      const addonWaitMs =
+        !fastColdStart && !exclusiveRequested
+          ? direct
+            ? LOOKUP_TIMEOUT_MS
+            : preferAddonWaitMs > 0
+              ? preferAddonWaitMs
+              : 0
+          : 0;
+      if (lookup && meta && !fastColdStart) {
+        if (direct && exclusiveRequested) {
           // Bit-Perfect mode: play immediately as usual until lossless finishes resolving & buffering,
           // unless the addon copy already answered instantaneously.
           if (lookup.settled && lookup.value) {
-            const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started);
+            const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started, allowExclusive);
             if (fromAddon) {
               coldStartPending = false;
               return fromAddon;
             }
             addonFailed = true;
           }
-        } else {
-          // Direct Source Stream: the addons are waited for, and YouTube is the fallback.
-          const resolved = await Promise.race([lookup.promise, sleep(LOOKUP_TIMEOUT_MS).then(() => null)]);
+        } else if (addonWaitMs > 0) {
+          // Direct Source Stream or Automix preload: wait bounded for an addon before falling back to YouTube.
+          const resolved = await Promise.race([lookup.promise, sleep(addonWaitMs).then(() => null)]);
           this.checkCurrent(generation);
           if (resolved) {
-            const fromAddon = await this.playAddon(player, videoId, resolved, meta, startSec, autoplay, generation, started);
+            const fromAddon = await this.playAddon(player, videoId, resolved, meta, startSec, autoplay, generation, started, allowExclusive);
             if (fromAddon) {
               coldStartPending = false;
               return fromAddon;
             }
             addonFailed = true;
           } else if (!lookup.settled) {
-            trackLog.w(`no addon answered within ${LOOKUP_TIMEOUT_MS / 1000}s; starting on YouTube, still looking`, videoId);
+            trackLog.w(`no addon answered within ${(addonWaitMs / 1000).toFixed(1).replace(/\.0$/, '')}s; starting on YouTube, still looking`, videoId);
           }
         }
       }
@@ -566,7 +591,7 @@ export class YouTubeEngine {
         // that already has the track beats YouTube to the first note (skipped during
         // cold start so fast YouTube starts immediately and secondLook fuses seamlessly).
         if (lookup && meta && !direct && !fastColdStart && !addonFailed && lookup.value) {
-          const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started);
+          const fromAddon = await this.playAddon(player, videoId, lookup.value, meta, startSec, autoplay, generation, started, allowExclusive);
           if (fromAddon) {
             coldStartPending = false;
             return fromAddon;
@@ -612,7 +637,7 @@ export class YouTubeEngine {
         const fallbackAddon = await Promise.race([lookup.promise, sleep(LOOKUP_TIMEOUT_MS).then(() => null)]);
         this.checkCurrent(generation);
         if (fallbackAddon) {
-          const fromAddon = await this.playAddon(player, videoId, fallbackAddon, meta, startSec, autoplay, generation, started);
+          const fromAddon = await this.playAddon(player, videoId, fallbackAddon, meta, startSec, autoplay, generation, started, allowExclusive);
           if (fromAddon) {
             coldStartPending = false;
             return fromAddon;
@@ -682,9 +707,10 @@ export class YouTubeEngine {
     autoplay: boolean,
     generation: number,
     started: number,
+    allowExclusive = true,
   ): Promise<LoadedTrack | null> {
     try {
-      const track = await this.startAddonStream(player, videoId, resolved, meta, startSec, autoplay, generation);
+      const track = await this.startAddonStream(player, videoId, resolved, meta, startSec, autoplay, generation, allowExclusive);
       trackLog.i(`playing from ${track.client}, ${track.format}, first audio after ${Math.round(performance.now() - started)}ms`, videoId);
       return track;
     } catch (error) {
@@ -794,12 +820,14 @@ export class YouTubeEngine {
     meta: TrackMeta | null,
     startSec: number,
     autoplay: boolean,
+    allowExclusive = true,
   ): Promise<LoadedTrack> {
     const generation = ++this.generation;
     this.loading = true;
+    this.allowExclusive = allowExclusive;
     this.abandonTrack();
     try {
-      return await this.startAddonStream(await this.ensurePlayer(), videoId, stream, meta, startSec, autoplay, generation);
+      return await this.startAddonStream(await this.ensurePlayer(), videoId, stream, meta, startSec, autoplay, generation, allowExclusive);
     } finally {
       if (generation === this.generation) this.loading = false;
     }
@@ -897,7 +925,8 @@ export class YouTubeEngine {
 
   /** Merges or cuts over to [stream] where the track is. Back to YouTube, for good this launch, if it won't play. */
   private async swapIn(videoId: string, meta: TrackMeta, stream: ResolvedAddonStream): Promise<'swapped' | 'merged' | 'stopped'> {
-    const preferExclusiveCutover = isEligibleAddonStreamForExclusive(stream) && (await isExclusiveAudioRequested());
+    const preferExclusiveCutover =
+      this.allowExclusive && isEligibleAddonStreamForExclusive(stream) && (await isExclusiveAudioRequested());
     if (preferExclusiveCutover) {
       const transitioned = await this.smoothSwapToExclusive(videoId, meta, stream, this.generation);
       if (transitioned) return this.exclusiveSession ? 'merged' : 'stopped';
@@ -909,6 +938,19 @@ export class YouTubeEngine {
         return 'merged';
       }
       if (merged === 'cancelled') return 'stopped';
+      if (merged === 'unavailable') {
+        // The spare deck is currently busy (e.g. an Automix blend or crossfade in flight):
+        // defer the seamless merge rather than hard-cutting the active audio element mid-mix.
+        if (this.onYouTube?.videoId === videoId) {
+          this.deferredSecondLook = {
+            videoId,
+            meta,
+            kbps: this.onYouTube.kbps,
+            inFlight: Promise.resolve(stream),
+          };
+        }
+        return 'stopped';
+      }
       if (merged === 'failed') {
         refuseUpgrades(videoId);
         return 'stopped';
@@ -1008,6 +1050,7 @@ export class YouTubeEngine {
     startSec: number,
     autoplay: boolean,
     generation: number,
+    allowExclusive = true,
   ): Promise<LoadedTrack> {
     await this.clearExclusiveSessionAsync();
     this.checkCurrent(generation);
@@ -1028,7 +1071,7 @@ export class YouTubeEngine {
 
     // Go directly into Bit-Perfect exclusive hardware output (URL or assembled DASH/HLS) when enabled,
     // bypassing intermediate shared Shaka Hi-Res loading/crossfades.
-    const wantExclusive = isEligibleAddonStreamForExclusive(resolved) && (await isExclusiveAudioRequested());
+    const wantExclusive = allowExclusive && isEligibleAddonStreamForExclusive(resolved) && (await isExclusiveAudioRequested());
     if (wantExclusive) {
       this.checkCurrent(generation);
       const fetchAbort = new AbortController();
@@ -1629,6 +1672,7 @@ export class YouTubeEngine {
   /** Stops the loaded track cleanly without leaving an audio element playing. */
   async stop(): Promise<void> {
     this.generation++;
+    this.allowExclusive = true;
     this.abandonTrack();
     this.current = null;
     this.direct = null;

@@ -507,7 +507,8 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
         },
         next: () => {
           // The sleep timer stops at this song's end: nothing to blend into.
-          if (stopAfterTrack) return null;
+          // Also hold off while a brief seamless source-merge fade finishes on the back deck.
+          if (stopAfterTrack || fade) return null;
           const plan = planNext(true);
           if (plan?.kind !== 'index') return null;
           const entry = plan.queue[plan.index]!;
@@ -519,12 +520,22 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
           return queued(entry);
         },
         loadBack: async (videoId) => {
+          const front = all[active]!;
           const back = all[1 - active]!;
           back.gain = 1;
           applyVolumes();
           const entry = usePlayer.getState().queue.find((e) => e.track.videoId === videoId);
+          const remainingSec = Math.max(0, front.engine.durationSec() - front.engine.currentTimeSec());
+          const preferAddonWaitMs = Math.max(0, Math.min(10_000, Math.round((remainingSec - 18) * 1000)));
           try {
-            const track = await back.engine.load(videoId, { autoplay: false, meta: entry ? metaOf(entry.track) : null, inParty: inParty() });
+            const track = await back.engine.load(videoId, {
+              autoplay: false,
+              meta: entry ? metaOf(entry.track) : null,
+              inParty: inParty(),
+              prefetch: true,
+              preferAddonWaitMs,
+              allowExclusive: false,
+            });
             mixLoaded = { videoId, track };
             return true;
           } catch (error) {
@@ -541,7 +552,15 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
           usePlayer.setState(on ? { status: 'playing', mixing: true } : { mixing: false });
         },
         finished: () => {
-          void all[1 - active]!.engine.stop().catch(() => {});
+          const promoted = all[active]!;
+          void all[1 - active]!.engine
+            .stop()
+            .catch(() => {})
+            .finally(() => {
+              if (decks?.[active] === promoted && !promoted.engine.isExclusiveActive()) {
+                promoted.engine.promotePrefetched();
+              }
+            });
         },
       }),
       (snap) => usePlayer.setState({ automixState: snap }),
@@ -1816,7 +1835,17 @@ function cancelCrossfade() {
   if (graph && (graph.dj.mixing || mixLoaded)) {
     mixLoaded = null;
     graph.dj.cancel();
-    if (decks) void decks[1 - active]!.engine.stop().catch(() => {});
+    if (decks) {
+      const promoted = decks[active]!;
+      void decks[1 - active]!.engine
+        .stop()
+        .catch(() => {})
+        .finally(() => {
+          if (!fade && !graph?.dj.mixing && decks?.[active] === promoted && !promoted.engine.isExclusiveActive()) {
+            promoted.engine.promotePrefetched();
+          }
+        });
+    }
   } else graph?.dj.cancel();
   if (!fade) return;
   clearTimeout(fade.frame);
@@ -2229,11 +2258,12 @@ async function swapSourceUpgrade(
   meta: TrackMeta,
   stream: ResolvedAddonStream,
 ): Promise<SourceMergeResult> {
+  const allowExclusive = !(usePlayer.getState().automix && !inParty() && !fromDeck.engine.isExclusiveActive());
   return crossfadeToBackDeck(
     fromDeck,
     videoId,
     (at) => `merging ${summary(stream.format)} from ${stream.sourceName} via equal-power crossfade at ${at.toFixed(1)}s`,
-    (back, at) => back.engine.loadAddonStream(videoId, stream, meta, at, false),
+    (back, at) => back.engine.loadAddonStream(videoId, stream, meta, at, false, allowExclusive),
   );
 }
 
