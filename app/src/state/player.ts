@@ -845,6 +845,7 @@ export interface RemoteHooks {
   seek(seconds: number): void;
   jumpTo(index: number): void;
   setVolume(volume: number): void;
+  toggleMute(): void;
   cycleRepeat(): void;
   toggleShuffle(): void;
   playhead(): { sec: number; paused: boolean } | null;
@@ -956,6 +957,17 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   },
 
   async startRadio(track) {
+    const activeRemote = remote();
+    if (activeRemote) {
+      const { fetchRadio } = await import('@/data/music/api');
+      const { candidates, seedIsVideo } = await fetchRadio(track.videoId).catch(() => ({ candidates: [], seedIsVideo: false }));
+      const extra = extendStation([track], candidates, RADIO_LENGTH, seedIsVideo && !musicOnlyActive());
+      const stillRemote = remote();
+      if (stillRemote) {
+        stillRemote.playTracks([track, ...extra], 0);
+        return;
+      }
+    }
     const source: QueueSource = { title: `${track.title} Radio`, type: 'radio', id: `RDAMVM${track.videoId}` };
     const before = get();
     const myRadioToken = ++radioToken;
@@ -1260,6 +1272,8 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   },
 
   toggleMute() {
+    const r = remote();
+    if (r) return r.toggleMute();
     set({ muted: !get().muted });
     applyVolumes();
     saveSettings(get());
@@ -1350,6 +1364,7 @@ async function startAt(
   at: number,
   { startSec = 0, auto = false, autoplay = true, preserveDisplay = false } = {},
 ): Promise<void> {
+  if (remote()) return;
   const state = usePlayer.getState();
   let entry = state.queue[at];
   if (!entry) return;
@@ -1388,7 +1403,7 @@ async function startAt(
     // Prefer Music Only: downloaded tracks play directly from disk without remote swaps.
     if (musicOnlyActive() && !hasLocalDownload(entry.track.videoId) && !entry.track.videoId.startsWith('disk:')) {
       await convertMusicOnly(at);
-      if (token !== loadToken) return;
+      if (token !== loadToken || remote()) return;
       const converted = usePlayer.getState().queue[at];
       if (!converted) return;
       if (converted.track.videoId !== entry.track.videoId) {
@@ -1398,12 +1413,16 @@ async function startAt(
       }
     }
     const all = await decksReady;
+    if (token !== loadToken || remote()) return;
     const deck = all[active]!;
     all[1 - active]!.engine.stop().catch(() => {});
     deck.gain = 1;
     applyVolumes();
     const track = await deck.engine.load(entry.track.videoId, { startSec, autoplay, meta: metaOf(entry.track), inParty: inParty() });
-    if (token !== loadToken) return;
+    if (token !== loadToken || remote()) {
+      if (remote()) void deck.engine.stop().catch(() => {});
+      return;
+    }
     applyTrack(track, entry.track);
     if (deck.engine.isExclusiveActive()) usePlayer.setState({ status: autoplay ? 'playing' : 'paused' });
     else if (!autoplay) usePlayer.setState({ status: 'paused' });
@@ -1451,9 +1470,11 @@ function planNext(auto: boolean): NextPlan | null {
 }
 
 async function advance(auto: boolean, autoplay = true): Promise<void> {
+  if (remote()) return;
   let plan = planNext(auto);
   if (!plan && usePlayer.getState().autoplay) {
     await refillAutoplay(true);
+    if (remote()) return;
     plan = planNext(auto);
   }
   if (!plan) {
@@ -2300,6 +2321,7 @@ function bindExclusiveEvents() {
   exclusiveBound = true;
   desktop.exclusiveAudio.onStateChange((st) => {
     usePlayer.setState({ exclusiveState: st });
+    if (remote()) return;
     const front = decks?.[active] ?? null;
     if (front?.engine.isExclusiveActive()) {
       front.engine.syncExclusiveSnapshot(st);
@@ -2385,7 +2407,7 @@ function bindElement(deck: Deck, n: number) {
   const element = deck.audio;
   const inFront = () => active === n;
   const set = (status: PlayerStatus) => {
-    if (!inFront() || holding || deck.engine.isExclusiveActive()) return;
+    if (!inFront() || holding || remote() || deck.engine.isExclusiveActive()) return;
     if (prefetching && !prefetching.startPlay) return;
     if (usePlayer.getState().status === 'error' && status !== 'playing') return;
     usePlayer.setState({ status });
@@ -2393,14 +2415,14 @@ function bindElement(deck: Deck, n: number) {
   };
   element.addEventListener('playing', () => {
     set('playing');
-    if (inFront() && automixDeferred) syncAutomix();
+    if (inFront() && !remote() && automixDeferred) syncAutomix();
   });
   element.addEventListener('pause', () => {
     if (!element.ended) set('paused');
   });
   element.addEventListener('waiting', () => set('buffering'));
   element.addEventListener('ended', () => {
-    if (!inFront() || holding || deck.engine.isExclusiveActive()) return;
+    if (!inFront() || holding || remote() || deck.engine.isExclusiveActive()) return;
     handleFrontEnded();
   });
   element.addEventListener('timeupdate', () => {
@@ -2571,6 +2593,7 @@ export const connectPlayer = {
     nowPlaying: NowPlaying | null;
     status: PlayerStatus;
     volume: number;
+    muted?: boolean;
     repeat: RepeatMode;
     shuffle: boolean;
     source: QueueSource;
@@ -2587,7 +2610,7 @@ export const connectPlayer = {
       status: view.status,
       error: null,
       volume: view.volume,
-      muted: false,
+      muted: view.muted ?? false,
       repeat: view.repeat,
       shuffle: view.shuffle,
     });
@@ -2598,7 +2621,33 @@ export const connectPlayer = {
     applyVolumes();
   },
   play: partyPlayer.play,
-  pause: partyPlayer.pause,
+  pause(): void {
+    ++loadToken;
+    if (prefetching) {
+      prefetching.startPlay = false;
+      prefetching = null;
+    }
+    cancelNextPrefetch(true);
+    cancelCrossfade();
+    if (decks) {
+      const front = decks[active];
+      const back = decks[1 - active];
+      if (back?.engine.isLoading()) void back.engine.stop().catch(() => {});
+      if (front) {
+        if (front.engine.isExclusiveActive()) {
+          if (!front.engine.isPaused()) front.engine.pauseControl();
+          if (front.engine.isLoading()) void front.engine.stop().catch(() => {});
+        } else {
+          if (front.engine.isLoading()) void front.engine.stop().catch(() => {});
+          if (!front.audio.paused) front.audio.pause();
+        }
+      }
+    }
+    exclusiveMuteHold = false;
+    if (!remote() && usePlayer.getState().status !== 'idle') {
+      usePlayer.setState({ status: 'paused' });
+    }
+  },
   seekTo: partyPlayer.seekTo,
   startAt(index: number): Promise<void> {
     return startAt(index);
@@ -2620,6 +2669,7 @@ export function restoreLastPlayback({
   source?: QueueSource | null;
   replace?: boolean;
 }): boolean {
+  if (remote()) return false;
   const state = usePlayer.getState();
   if (!replace && (state.nowPlaying !== null || state.queue.length > 0)) return false;
   ++loadToken;
@@ -2652,6 +2702,7 @@ export function restoreLastPlayback({
  * (with autoplay off) so clicking Play starts playback immediately.
  */
 export async function prefetchRestoredTrack(): Promise<void> {
+  if (remote()) return;
   const { queue, index, nowPlaying, status } = usePlayer.getState();
   if (!nowPlaying || index < 0 || status !== 'paused' || (!extensionReady() && !hasLocalDownload(nowPlaying.videoId))) return;
   let entry = queue[index];
@@ -2687,7 +2738,7 @@ export async function prefetchRestoredTrack(): Promise<void> {
     }
 
     const all = await decksReady;
-    if (token !== loadToken) return;
+    if (token !== loadToken || remote()) return;
     const deck = all[active]!;
     all[1 - active]!.engine.stop().catch(() => {});
     deck.gain = 1;
@@ -2700,7 +2751,10 @@ export async function prefetchRestoredTrack(): Promise<void> {
       inParty: inParty(),
       prefetch: true,
     });
-    if (token !== loadToken) return;
+    if (token !== loadToken || remote()) {
+      if (remote()) void deck.engine.stop().catch(() => {});
+      return;
+    }
 
     if (job.seekToSec !== null) {
       deck.audio.currentTime = job.seekToSec;
