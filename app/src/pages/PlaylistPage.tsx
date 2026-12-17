@@ -5,7 +5,7 @@ import { DetailHeader } from '@/components/music/DetailHeader';
 import { playList, shuffleList } from '@/components/music/play';
 import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import { TrackList } from '@/components/music/TrackList';
-import { usePlaylist, useYouTubeReady } from '@/data/music/queries';
+import { drainPlaylist, usePlaylist, useYouTubeReady } from '@/data/music/queries';
 import { useArtworkColor } from '@/lib/artworkColor';
 import { usePageTint } from '@/lib/usePageTint';
 import { PlaylistSkeleton } from '@/skeletons/PageSkeletons';
@@ -28,10 +28,13 @@ export default function PlaylistPage() {
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
   useEffect(() => {
-    if ((controls.searchOpen || controls.sortOrder !== 'default') && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      void fetchNextPage();
-    }
-  }, [controls.searchOpen, controls.sortOrder, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+    if (!id || !playlist.data?.pages.length || !hasNextPage || isFetchNextPageError) return;
+    let active = true;
+    void drainPlaylist(id, { shouldContinue: () => active });
+    return () => {
+      active = false;
+    };
+  }, [id, playlist.data?.pages.length, hasNextPage, isFetchNextPageError]);
 
   if (missing) return <NeedsExtension />;
   if (playlist.isError && !playlist.data) return <LoadError error={playlist.error} onRetry={() => void playlist.refetch()} />;
