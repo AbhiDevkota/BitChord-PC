@@ -76,6 +76,8 @@ export function useScrubber(pausedByHost = false) {
   const remaining = useRef<HTMLSpanElement>(null);
   /** "Mixing", in the times' place while an Automix blend runs (the phone's MixingLabel). */
   const mixLabel = useRef<HTMLSpanElement>(null);
+  /** Quality badge wrapper on fullscreen scrubber so it transitions out smoothly without colliding with "Mixing". */
+  const qualityLabel = useRef<HTMLSpanElement>(null);
   const pulse = useRef<Pulse>({ cover: 0, depth: 0, phase: 0, locked: false, last: performance.now() });
   const status = usePlayer((s) => s.status);
   const deck = usePlayer((s) => s.deck);
@@ -111,7 +113,23 @@ export function useScrubber(pausedByHost = false) {
           for (const span of [elapsed.current, remaining.current]) {
             if (span) span.style.opacity = mix.active ? String(1 - mix.cover) : '';
           }
-          mixLabel.current.style.opacity = mix.active ? String(mix.cover * (0.35 + 0.65 * mix.alpha)) : '0';
+          // Stage quality out (cover 0..0.42) before Mixing fades in (cover 0.45..1) so they never overlap.
+          const qualityFade = mix.active ? ease(Math.max(0, Math.min(1, 1 - mix.cover / 0.42))) : 1;
+          const mixFade = mix.active ? ease(Math.max(0, Math.min(1, (mix.cover - 0.45) / 0.55))) : 0;
+          if (qualityLabel.current) {
+            qualityLabel.current.style.opacity = mix.active ? String(qualityFade) : '';
+            qualityLabel.current.style.transform = mix.active
+              ? `translateY(${(1 - qualityFade) * 3}px) scale(${0.96 + qualityFade * 0.04})`
+              : '';
+            if (mix.active && qualityFade < 0.2) qualityLabel.current.dataset.hidden = '';
+            else delete qualityLabel.current.dataset.hidden;
+          }
+          mixLabel.current.style.opacity = mix.active ? String(mixFade * (0.35 + 0.65 * mix.alpha)) : '0';
+          mixLabel.current.style.transform = mix.active
+            ? `translateY(${(1 - mixFade) * -3}px) scale(${0.96 + mixFade * 0.04})`
+            : '';
+          if (mix.active && mixFade > 0.2) mixLabel.current.dataset.active = '';
+          else delete mixLabel.current.dataset.active;
         }
         lastMixActive = mix.active;
       }
@@ -136,7 +154,14 @@ export function useScrubber(pausedByHost = false) {
         for (const span of [elapsed.current, remaining.current]) {
           if (span) span.style.opacity = '';
         }
+        if (qualityLabel.current) {
+          qualityLabel.current.style.opacity = '';
+          qualityLabel.current.style.transform = '';
+          delete qualityLabel.current.dataset.hidden;
+        }
         mixLabel.current.style.opacity = '0';
+        mixLabel.current.style.transform = '';
+        delete mixLabel.current.dataset.active;
       }
     };
     if (pausedByHost || !audio) {
@@ -184,5 +209,5 @@ export function useScrubber(pausedByHost = false) {
     onPointerCancel: () => setDragging(null),
   };
 
-  return { bar, elapsed, remaining, mixLabel, dragging: dragging !== null, handlers };
+  return { bar, elapsed, remaining, mixLabel, qualityLabel, dragging: dragging !== null, handlers };
 }
