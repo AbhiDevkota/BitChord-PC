@@ -1,5 +1,6 @@
+import dgram from 'node:dgram';
 import { describe, expect, it } from 'vitest';
-import { encodeQuery, parseResponse } from './discovery';
+import { browse, encodeQuery, ipv4Interfaces, parseResponse } from './discovery';
 
 /** Builds the answer an Android phone's mDNS responder gives to our one-shot query. */
 function name(n: string): Buffer {
@@ -163,4 +164,55 @@ describe('mDNS', () => {
     expect(parseResponse(encodeQuery('_bitchord._tcp.local'), '1.2.3.4')).toEqual([]);
     expect(parseResponse(Buffer.from([1, 2, 3]), '1.2.3.4')).toEqual([]);
   });
+
+  /**
+   * The failure a host firewall leaves: the phone's answer to the ephemeral
+   * unicast query is dropped before the socket (UFW's default rules do that),
+   * while mDNS multicast is let through. A responder on the real stack that
+   * answers only a query from the mDNS port, by multicast, is exactly that.
+   */
+  it('hears a phone that answers the group when the unicast reply is blocked', async (ctx) => {
+    const responder = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    responder.on('error', () => {});
+    const closed = new Promise<void>((resolve) => responder.once('close', () => resolve()));
+    let joined = 0;
+    const bound = await new Promise<boolean>((resolve) => {
+      responder.bind(5353, () => {
+        for (const address of ipv4Interfaces()) {
+          try {
+            responder.addMembership('224.0.0.251', address);
+            joined += 1;
+          } catch {
+            /* this interface can't do multicast */
+          }
+        }
+        resolve(true);
+      });
+      responder.once('error', () => resolve(false));
+    });
+    if (!bound || !joined) {
+      responder.close();
+      await closed;
+      return ctx.skip();
+    }
+    responder.on('message', (packet, rinfo) => {
+      // Only the query that came from the mDNS port, and only the query
+      // itself: our own multicast answer comes back to us as well.
+      if (rinfo.port !== 5353 || packet.length < 12 || (packet.readUInt16BE(2) & 0x8000) !== 0) return;
+      responder.send(compressedResponse(), 5353, '224.0.0.251');
+    });
+    try {
+      const found = await browse(1500);
+      expect(found).toContainEqual({
+        id: 'abc123',
+        name: 'Nothing Phone (4a)',
+        host: '192.168.0.100',
+        port: 47231,
+        via: 'mdns',
+      });
+    } finally {
+      responder.close();
+      await closed;
+    }
+  }, 10_000);
 });
