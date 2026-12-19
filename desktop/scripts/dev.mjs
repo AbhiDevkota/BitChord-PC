@@ -1,6 +1,10 @@
-// Starts the app Vite dev server (if port 5173 isn't already serving), builds
-// desktop's main/preload bundles, and launches Electron with --dev so `npm start`
-// runs the full desktop app in dev mode with a single command.
+// Starts the app Vite dev server, builds desktop's main/preload bundles, and
+// launches Electron with --dev so `npm start` runs the full desktop app in dev
+// mode with a single command.
+//
+// The --dev window loads whatever answers on port 5173 with the full desktop
+// bridge, so this never trusts a server it didn't start: if the port is taken,
+// it stops. Set BITCHORD_REUSE_DEV_SERVER=1 to use a Vite you started yourself.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -10,21 +14,27 @@ const DEV_URL = 'http://localhost:5173';
 const desktopDir = fileURLToPath(new URL('..', import.meta.url));
 const appDir = fileURLToPath(new URL('../../app/', import.meta.url));
 
-async function isDevServerRunning() {
-  try {
-    const res = await fetch(DEV_URL, { signal: AbortSignal.timeout(500) });
-    return res.ok || res.status < 500;
-  } catch {
-    return false;
-  }
-}
+const reuse = process.env.BITCHORD_REUSE_DEV_SERVER === '1';
 
 let viteServer = null;
-if (!(await isDevServerRunning())) {
+if (!reuse) {
   const vitePath = createRequire(`${appDir}package.json`).resolve('vite');
   const { createServer } = await import(pathToFileURL(vitePath).href);
-  viteServer = await createServer({ root: appDir, configFile: `${appDir}vite.config.ts` });
-  await viteServer.listen();
+  viteServer = await createServer({
+    root: appDir,
+    configFile: `${appDir}vite.config.ts`,
+    server: { port: Number(new URL(DEV_URL).port), strictPort: true },
+  });
+  try {
+    await viteServer.listen();
+  } catch (error) {
+    await viteServer.close().catch(() => {});
+    console.error(
+      `${DEV_URL} is already in use. Stop whatever is serving it, or set BITCHORD_REUSE_DEV_SERVER=1 to use your own Vite server.`,
+    );
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
   viteServer.printUrls();
 }
 

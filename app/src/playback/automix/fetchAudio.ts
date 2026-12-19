@@ -436,7 +436,7 @@ export async function fetchAddonTrackAudio(
   const fallbackMime = stream.format.codec === 'flac' ? 'audio/flac' : 'audio/mp4';
 
   if (stream.transport === 'dash' || stream.transport === 'hls') {
-    const assembled = await fetchManifestAudio(stream.url, stream.transport, stream.format.codec, () => {}, signal);
+    const assembled = await fetchManifestAudio(stream.url, stream.transport, stream.format.codec, () => {}, signal, maxBytes);
     const bytes = assembled.bytes.byteLength > maxBytes ? assembled.bytes.slice(0, maxBytes) : assembled.bytes;
     return {
       bytes: concatParts([bytes], bytes.byteLength),
