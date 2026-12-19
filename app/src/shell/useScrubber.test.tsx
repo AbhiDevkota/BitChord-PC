@@ -12,6 +12,7 @@ const mockAudio = {
 } as unknown as HTMLAudioElement;
 
 let mockBeat: { phase: number | null } | null = null;
+let mockCrossfading = false;
 
 vi.mock('@/state/player', async () => {
   const { create } = await import('zustand');
@@ -36,6 +37,7 @@ vi.mock('@/state/player', async () => {
     isRemote: () => false,
     getPlayhead: () => ({ sec: mockAudio.currentTime, paused: mockAudio.paused }),
     getMixBeat: () => mockBeat,
+    isCrossfading: () => mockCrossfading,
   };
 });
 
@@ -73,6 +75,7 @@ let root: Root;
 
 beforeEach(() => {
   mockBeat = { phase: 0.25 };
+  mockCrossfading = false;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -171,6 +174,43 @@ describe('useScrubber Automix timestamp visibility', () => {
     }
 
     // Restored cleanly at blend end.
+    expect(mixEl.style.opacity).toBe('0');
+    expect(mixEl.hasAttribute('data-active')).toBe(false);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(false);
+  });
+});
+
+async function settle(ms: number) {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, ms));
+  });
+}
+
+async function waitUntil(check: () => boolean, timeoutMs = 1500) {
+  const deadline = performance.now() + timeoutMs;
+  while (!check()) {
+    if (performance.now() > deadline) throw new Error('timed out waiting for the mix pulse to settle');
+    await settle(20);
+  }
+}
+
+describe('useScrubber Mixing label for a plain crossfade', () => {
+  it('shows Mixing for a crossfade with no Automix beat, and brings the badge back when it stops', async () => {
+    mockBeat = null;
+    mockCrossfading = true;
+    await act(async () => {
+      root.render(<FullscreenHarness />);
+    });
+    const qualityEl = host.querySelector('[data-testid="fs-qualitylabel"]') as HTMLSpanElement;
+    const mixEl = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+
+    await waitUntil(() => mixEl.hasAttribute('data-active'));
+    expect(Number(mixEl.style.opacity)).toBeGreaterThan(0);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(true);
+
+    // Cancelled or failed crossfade: the flag clears and the badge comes back.
+    mockCrossfading = false;
+    await waitUntil(() => qualityEl.style.opacity === '');
     expect(mixEl.style.opacity).toBe('0');
     expect(mixEl.hasAttribute('data-active')).toBe(false);
     expect(qualityEl.hasAttribute('data-hidden')).toBe(false);

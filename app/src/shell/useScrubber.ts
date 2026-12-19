@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAudio as localAudio, getMixBeat, getPlayhead, isRemote, usePlayer } from '@/state/player';
+import { getAudio as localAudio, getMixBeat, getPlayhead, isCrossfading, isRemote, usePlayer } from '@/state/player';
 
 /** This computer's audio, or none while a phone is the one playing (BitChord Connect): then the playhead and length are the phone's. */
 const getAudio = () => (isRemote() ? null : localAudio());
@@ -103,7 +103,9 @@ export function useScrubber(pausedByHost = false) {
       const paused = head?.paused ?? audio?.paused ?? true;
       const time = dragging !== null && duration > 0 ? dragging * duration : (head?.sec ?? audio?.currentTime ?? 0);
       const base = Math.min(1, Math.max(0, duration > 0 ? time / duration : 0));
-      const beat = dragging === null ? getMixBeat() : null;
+      // An Automix blend reports its beat; a plain crossfade has none, so the pulse
+      // breathes freely while it steps. A cancelled or failed fade stops feeding it.
+      const beat = dragging === null ? (getMixBeat() ?? (isCrossfading() ? { phase: null } : null)) : null;
       const mix = stepPulse(pulse.current, performance.now(), beat, paused);
       const progress = base + (1 - base) * mix.cover;
       element.style.transform = `scaleX(${progress})`;
