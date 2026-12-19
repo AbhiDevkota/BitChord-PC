@@ -2117,9 +2117,11 @@ async function crossfadeToBackDeck(
   logMessage: (initialAt: number) => string,
   loadBack: (back: Deck, initialAt: number) => Promise<LoadedTrack>,
 ): Promise<SourceMergeResult> {
-  if (!decks || decks[active] !== fromDeck || fade || graph?.dj.mixing || mixLoaded) {
-    return 'unavailable';
-  }
+  if (!decks || decks[active] !== fromDeck) return 'unavailable';
+  // A blend or fade in flight: the caller tries again once it settles.
+  if (fade || graph?.dj.mixing) return 'busy';
+  // The spare deck holds Automix's next song: swap on this deck rather than evict it.
+  if (mixLoaded) return 'cutover';
   const front = fromDeck;
   const back = decks[1 - active]!;
   cancelNextPrefetch(false);
@@ -2163,7 +2165,8 @@ async function crossfadeToBackDeck(
       back.gain = 1;
       void back.engine.stop().catch(() => {});
       applyVolumes();
-      return 'failed';
+      // Slow to buffer, not broken: try again rather than refuse the upgrade for the session.
+      return 'busy';
     }
   }
 

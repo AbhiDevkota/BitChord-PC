@@ -147,7 +147,7 @@ describe('YouTubeEngine addon recovery', () => {
 
     expect(clearAddonLookupsMock).toHaveBeenCalledTimes(1);
     expect(addonStreamForMock).toHaveBeenCalledTimes(1);
-    expect(startAddonMock).toHaveBeenCalledWith(expect.anything(), 'vid-1', sampleStream, expect.anything(), 42.5, true, expect.any(Number));
+    expect(startAddonMock).toHaveBeenCalledWith(expect.anything(), 'vid-1', sampleStream, expect.anything(), 42.5, true, expect.any(Number), true);
     expect(refuseUpgradesMock).not.toHaveBeenCalled();
     expect(loadMock).not.toHaveBeenCalled();
 
@@ -185,11 +185,33 @@ describe('YouTubeEngine addon recovery', () => {
     expect(loadMock).toHaveBeenCalledWith('vid-1', expect.objectContaining({ startSec: 42.5, autoplay: true, youtubeOnly: true }));
   });
 
-  it('uses onRevertSource crossfade hook for revertToOriginal and unpins on failed revert', async () => {
+  it('keeps the deck off Bit-Perfect exclusive when an Automix deck recovers its addon stream', async () => {
+    const engine = new YouTubeEngine(makeAudio());
+    const startAddonMock = vi.fn(async () => ({ videoId: 'vid-1' }));
+    const loadMock = vi.fn(async () => ({ videoId: 'vid-1' }));
+    Object.assign(engine as unknown as Record<string, unknown>, {
+      ensurePlayer: async () => ({}),
+      startAddonStream: startAddonMock,
+      load: loadMock,
+      allowExclusive: false,
+      addonPlaying: {
+        key: 'vid-1',
+        meta: { title: 'Song', artist: 'Artist', album: null, durationSec: 200, artworkUrl: null },
+        retried: true,
+      },
+    });
+    (engine as unknown as { onShakaError: (e: unknown) => void }).onShakaError({ severity: 2, code: 1002 });
+    await vi.waitFor(() => expect(loadMock).toHaveBeenCalled());
+    expect(loadMock).toHaveBeenCalledWith('vid-1', expect.objectContaining({ youtubeOnly: true, allowExclusive: false }));
+  });
+
+  it('uses onRevertSource crossfade hook for revertToOriginal and cuts over when the crossfade fails', async () => {
     const engine = new YouTubeEngine(makeAudio());
     const meta = { title: 'Song', artist: 'Artist', album: null, durationSec: 200, artworkUrl: null };
+    const loadMock = vi.fn(async () => ({ videoId: 'vid-1' }));
     Object.assign(engine as unknown as Record<string, unknown>, {
       addonPlaying: { key: 'vid-1', meta, retried: false },
+      load: loadMock,
     });
 
     let resolveHook!: (v: 'merged' | 'failed') => void;
@@ -203,6 +225,8 @@ describe('YouTubeEngine addon recovery', () => {
     expect(revertHook).toHaveBeenCalledWith('vid-1', meta);
 
     resolveHook('failed');
-    await vi.waitFor(() => expect(unpinMock).toHaveBeenCalledWith('vid-1'));
+    // Still on the addon: the revert goes ahead as a cut, and the track stays pinned.
+    await vi.waitFor(() => expect(loadMock).toHaveBeenCalledWith('vid-1', expect.objectContaining({ youtubeOnly: true })));
+    expect(unpinMock).not.toHaveBeenCalled();
   });
 });

@@ -145,7 +145,17 @@ export interface VideoStream {
  */
 const MIN_VIDEO_ASPECT = 1.2;
 
-export type SourceMergeResult = 'merged' | 'cancelled' | 'unavailable' | 'failed';
+/**
+ * How a two-deck source swap went. `busy`: this deck is in front but a blend or fade is
+ * running (or the new deck is still buffering), so try again shortly. `cutover`: this deck is
+ * in front but the spare deck holds the next song, so swap on this deck instead.
+ * `unavailable`: this deck isn't the one playing.
+ */
+export type SourceMergeResult = 'merged' | 'cancelled' | 'unavailable' | 'busy' | 'cutover' | 'failed';
+
+/** How often, and how many times, a swap blocked by a blend in flight is tried again. */
+const MERGE_RETRY_MS = 1_500;
+const MERGE_RETRIES = 20;
 
 export class SupersededError extends Error {
   override readonly name = 'SupersededError';
@@ -924,7 +934,12 @@ export class YouTubeEngine {
   }
 
   /** Merges or cuts over to [stream] where the track is. Back to YouTube, for good this launch, if it won't play. */
-  private async swapIn(videoId: string, meta: TrackMeta, stream: ResolvedAddonStream): Promise<'swapped' | 'merged' | 'stopped'> {
+  private async swapIn(
+    videoId: string,
+    meta: TrackMeta,
+    stream: ResolvedAddonStream,
+    retriesLeft = MERGE_RETRIES,
+  ): Promise<'swapped' | 'merged' | 'stopped'> {
     const preferExclusiveCutover =
       this.allowExclusive && isEligibleAddonStreamForExclusive(stream) && (await isExclusiveAudioRequested());
     if (preferExclusiveCutover) {
@@ -938,6 +953,15 @@ export class YouTubeEngine {
         return 'merged';
       }
       if (merged === 'cancelled') return 'stopped';
+      if (merged === 'busy') {
+        // In front, but a blend or fade is in flight: try again once it has settled.
+        if (retriesLeft <= 0 || this.onYouTube?.videoId !== videoId) return 'stopped';
+        const generation = this.generation;
+        const signal = this.trackAbort?.signal;
+        await sleep(MERGE_RETRY_MS);
+        if (generation !== this.generation || signal?.aborted || this.onYouTube?.videoId !== videoId) return 'stopped';
+        return this.swapIn(videoId, meta, stream, retriesLeft - 1);
+      }
       if (merged === 'unavailable') {
         // The spare deck is currently busy (e.g. an Automix blend or crossfade in flight):
         // defer the seamless merge rather than hard-cutting the active audio element mid-mix.
@@ -955,6 +979,7 @@ export class YouTubeEngine {
         refuseUpgrades(videoId);
         return 'stopped';
       }
+      // 'cutover': swap on this deck, below.
     }
 
     const at = this.currentTimeSec();
@@ -963,7 +988,16 @@ export class YouTubeEngine {
     this.loading = true;
     trackLog.i(`upgrading to ${summary(stream.format)} from ${stream.sourceName} at ${at.toFixed(1)}s`, videoId);
     try {
-      const track = await this.startAddonStream(await this.ensurePlayer(), videoId, stream, meta, at, wasPlaying, generation);
+      const track = await this.startAddonStream(
+        await this.ensurePlayer(),
+        videoId,
+        stream,
+        meta,
+        at,
+        wasPlaying,
+        generation,
+        this.allowExclusive,
+      );
       this.onRecovered(track);
       return 'swapped';
     } catch (error) {
@@ -979,7 +1013,7 @@ export class YouTubeEngine {
 
   /** The same track from YouTube's own copy, where it was. */
   private resumeOnYouTube(videoId: string, meta: TrackMeta | null, at: number, wasPlaying: boolean) {
-    this.load(videoId, { startSec: at, autoplay: wasPlaying, meta, youtubeOnly: true })
+    this.load(videoId, { startSec: at, autoplay: wasPlaying, meta, youtubeOnly: true, allowExclusive: this.allowExclusive })
       .then((track) => this.onRecovered(track))
       .catch((failure: unknown) => {
         if (failure instanceof SupersededError) return;
@@ -1021,10 +1055,9 @@ export class YouTubeEngine {
       this.reverting = true;
       void this.onRevertSource(playing.key, playing.meta)
         .then((result) => {
-          if (result === 'unavailable' && this.addonPlaying?.key === playing.key) {
+          // Anything short of a seamless merge still reverts, as a cut, while the addon plays on.
+          if (result !== 'merged' && this.addonPlaying?.key === playing.key) {
             this.resumeOnYouTube(playing.key, playing.meta, this.currentTimeSec(), !this.isPaused());
-          } else if (result === 'failed') {
-            unpin(playing.key);
           }
         })
         .finally(() => {
@@ -1209,7 +1242,13 @@ export class YouTubeEngine {
 
     const fallbackToYouTube = () => {
       refuseUpgrades(playing.key);
-      this.load(playing.key, { startSec: resumeAt, autoplay: wasPlaying, meta: playing.meta, youtubeOnly: true })
+      this.load(playing.key, {
+        startSec: resumeAt,
+        autoplay: wasPlaying,
+        meta: playing.meta,
+        youtubeOnly: true,
+        allowExclusive: this.allowExclusive,
+      })
         .then((track) => this.onRecovered(track))
         .catch((failure: unknown) => {
           if (failure instanceof SupersededError) return;
@@ -1248,7 +1287,16 @@ export class YouTubeEngine {
       }
       this.checkCurrent(generation);
       if (!resolved) return null;
-      return await this.startAddonStream(await this.ensurePlayer(), playing.key, resolved, playing.meta, resumeAt, wasPlaying, generation);
+      return await this.startAddonStream(
+        await this.ensurePlayer(),
+        playing.key,
+        resolved,
+        playing.meta,
+        resumeAt,
+        wasPlaying,
+        generation,
+        this.allowExclusive,
+      );
     };
 
     void retry()
