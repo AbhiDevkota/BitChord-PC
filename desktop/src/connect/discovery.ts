@@ -109,6 +109,7 @@ function askMulticast(port: number, query: Buffer, waitMs: number, collect: Coll
   return new Promise((resolve) => {
     const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     let settled = false;
+    let bound = false;
     const done = () => {
       if (settled) return;
       settled = true;
@@ -120,6 +121,9 @@ function askMulticast(port: number, query: Buffer, waitMs: number, collect: Coll
       resolve();
     };
     socket.on('error', (error) => {
+      // Only failing to bind the port ends this listener; once bound, a send that fails on one
+      // interface is reported to its own callback and the others keep listening.
+      if (bound) return;
       // Once per process, not once per scan: a machine without the port logs once.
       if (!multicastFailure) {
         multicastFailure = String(error);
@@ -129,6 +133,7 @@ function askMulticast(port: number, query: Buffer, waitMs: number, collect: Coll
     });
     socket.on('message', (packet, rinfo) => collect(packet, rinfo.address));
     socket.bind(port, () => {
+      bound = true;
       const addresses = ipv4Interfaces();
       let joined = 0;
       for (const address of addresses) {
@@ -144,7 +149,8 @@ function askMulticast(port: number, query: Buffer, waitMs: number, collect: Coll
         for (const address of addresses) {
           try {
             socket.setMulticastInterface(address);
-            socket.send(query, port, MDNS_GROUP);
+            // A failed send arrives here, not as a socket 'error': that interface is skipped.
+            socket.send(query, port, MDNS_GROUP, () => {});
           } catch {
             /* that interface's send failed; the others and the unicast queries remain */
           }
