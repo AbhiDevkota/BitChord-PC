@@ -74,10 +74,10 @@ export function useScrubber(pausedByHost = false) {
   const bar = useRef<HTMLDivElement>(null);
   const elapsed = useRef<HTMLSpanElement>(null);
   const remaining = useRef<HTMLSpanElement>(null);
-  /** The quality badge, faded out while a blend or crossfade takes the line. */
-  const qualityLabel = useRef<HTMLSpanElement>(null);
-  /** "Mixing", in the times' place while an Automix blend or crossfade runs (the phone's MixingLabel). */
+  /** "Mixing", in the times' place while an Automix blend runs (the phone's MixingLabel). */
   const mixLabel = useRef<HTMLSpanElement>(null);
+  /** Quality badge wrapper on fullscreen scrubber so it transitions out smoothly without colliding with "Mixing". */
+  const qualityLabel = useRef<HTMLSpanElement>(null);
   const pulse = useRef<Pulse>({ cover: 0, depth: 0, phase: 0, locked: false, last: performance.now() });
   const status = usePlayer((s) => s.status);
   const deck = usePlayer((s) => s.deck);
@@ -103,30 +103,35 @@ export function useScrubber(pausedByHost = false) {
       const paused = head?.paused ?? audio?.paused ?? true;
       const time = dragging !== null && duration > 0 ? dragging * duration : (head?.sec ?? audio?.currentTime ?? 0);
       const base = Math.min(1, Math.max(0, duration > 0 ? time / duration : 0));
-      // An Automix blend reports its beat; a plain crossfade has none, so the
-      // pulse breathes freely while it steps. Either way the pulse, not a
-      // separate flag, is what claims the bar and swaps the label: a cancelled
-      // or failed fade simply stops feeding it and the cover settles back.
-      const mixBeat = dragging === null ? (getMixBeat() ?? (isCrossfading() ? { phase: null } : null)) : null;
-      const mix = stepPulse(pulse.current, performance.now(), mixBeat, paused);
+      // An Automix blend reports its beat; a plain crossfade has none, so the pulse
+      // breathes freely while it steps. A cancelled or failed fade stops feeding it.
+      const beat = dragging === null ? (getMixBeat() ?? (isCrossfading() ? { phase: null } : null)) : null;
+      const mix = stepPulse(pulse.current, performance.now(), beat, paused);
       const progress = base + (1 - base) * mix.cover;
       element.style.transform = `scaleX(${progress})`;
       if (mix.active || lastMixActive) {
         element.style.opacity = mix.active ? String(mix.alpha) : '';
-        if (qualityLabel.current) {
-          qualityLabel.current.style.opacity = mix.active ? String(1 - mix.cover) : '';
-          // While the mix holds the line, the badge underneath is out of reach
-          // (its button included) until the cover has settled back to nothing.
-          qualityLabel.current.inert = mix.active && mix.cover > 0;
-        }
         if (mixLabel.current) {
-          // The timestamps give their place up only where the mix label exists
-          // (the full-screen player); the miniplayer never writes to them.
           for (const span of [elapsed.current, remaining.current]) {
             if (span) span.style.opacity = mix.active ? String(1 - mix.cover) : '';
           }
-          mixLabel.current.style.opacity = mix.active ? String(mix.cover * (0.35 + 0.65 * mix.alpha)) : '0';
-          mixLabel.current.style.pointerEvents = mix.active && mix.cover > 0 ? 'auto' : '';
+          // Stage quality out (cover 0..0.42) before Mixing fades in (cover 0.45..1) so they never overlap.
+          const qualityFade = mix.active ? ease(Math.max(0, Math.min(1, 1 - mix.cover / 0.42))) : 1;
+          const mixFade = mix.active ? ease(Math.max(0, Math.min(1, (mix.cover - 0.45) / 0.55))) : 0;
+          if (qualityLabel.current) {
+            qualityLabel.current.style.opacity = mix.active ? String(qualityFade) : '';
+            qualityLabel.current.style.transform = mix.active
+              ? `translateY(${(1 - qualityFade) * 3}px) scale(${0.96 + qualityFade * 0.04})`
+              : '';
+            if (mix.active && qualityFade < 0.2) qualityLabel.current.dataset.hidden = '';
+            else delete qualityLabel.current.dataset.hidden;
+          }
+          mixLabel.current.style.opacity = mix.active ? String(mixFade) : '0';
+          mixLabel.current.style.transform = mix.active
+            ? `translateY(${(1 - mixFade) * -3}px) scale(${0.96 + mixFade * 0.04})`
+            : '';
+          if (mix.active && mixFade > 0.2) mixLabel.current.dataset.active = '';
+          else delete mixLabel.current.dataset.active;
         }
         lastMixActive = mix.active;
       }
@@ -140,23 +145,25 @@ export function useScrubber(pausedByHost = false) {
         lastRemaining = nextRemaining;
         remaining.current.textContent = nextRemaining;
       }
-      if (!pausedByHost && (audio || isRemote()) && (!paused || dragging !== null || mix.active || mixBeat)) {
+      if (!pausedByHost && (audio || isRemote()) && (!paused || dragging !== null || mix.active || beat)) {
         frame = requestAnimationFrame(draw);
       }
     };
     draw();
     const resetMixStyles = () => {
       element.style.opacity = '';
-      if (qualityLabel.current) {
-        qualityLabel.current.style.opacity = '';
-        qualityLabel.current.inert = false;
-      }
       if (mixLabel.current) {
         for (const span of [elapsed.current, remaining.current]) {
           if (span) span.style.opacity = '';
         }
+        if (qualityLabel.current) {
+          qualityLabel.current.style.opacity = '';
+          qualityLabel.current.style.transform = '';
+          delete qualityLabel.current.dataset.hidden;
+        }
         mixLabel.current.style.opacity = '0';
-        mixLabel.current.style.pointerEvents = '';
+        mixLabel.current.style.transform = '';
+        delete mixLabel.current.dataset.active;
       }
     };
     if (pausedByHost || !audio) {
@@ -204,5 +211,5 @@ export function useScrubber(pausedByHost = false) {
     onPointerCancel: () => setDragging(null),
   };
 
-  return { bar, elapsed, remaining, qualityLabel, mixLabel, dragging: dragging !== null, handlers };
+  return { bar, elapsed, remaining, mixLabel, qualityLabel, dragging: dragging !== null, handlers };
 }

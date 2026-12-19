@@ -252,13 +252,22 @@ const shine: CSSProperties = {
  * The quality badge: full label under the full-screen seek bar, or a compact
  * icon indicator inside the miniplayer (`compact`).
  */
-export function QualityBadge({ className = '', compact = false }: { className?: string; compact?: boolean }) {
+export function QualityBadge({
+  className = '',
+  compact = false,
+  preserveDuringMix = false,
+}: {
+  className?: string;
+  compact?: boolean;
+  preserveDuringMix?: boolean;
+}) {
   const stream = usePlayer((s) => s.nowPlaying?.stream ?? null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
+  const mixing = usePlayer((s) => (preserveDuringMix ? false : s.mixing));
   const exclusive = usePlayer((s) => s.exclusiveState);
-  const bitPerfect = Boolean(exclusive?.active);
+  const bitPerfect = !mixing && Boolean(exclusive?.active);
   const upgrading = useUpgrades((s) => !!videoId && s.upgrading.includes(videoId));
-  const quality = qualityOf(stream, upgrading);
+  const quality = mixing ? null : qualityOf(stream, upgrading);
 
   const [animateBitPerfectEntry, setAnimateBitPerfectEntry] = useState(() => {
     if (!bitPerfect || !videoId) return false;
@@ -282,20 +291,33 @@ export function QualityBadge({ className = '', compact = false }: { className?: 
     }
   }, [bitPerfect, videoId]);
 
-  // Only the three measured stream tiers reach the badge; Bit-Perfect is the
-  // output mode's own state, not a stream-quality label.
+  // Only the measured Lossless, Hi-Res Lossless and Dolby Atmos tiers get a badge (the phone's
+  // LosslessOrStats); Bit-Perfect is the output mode's own state, not a stream tier.
   const label = bitPerfect ? 'Bit-Perfect' : qualityLabel(quality);
   if (!label) return null;
+  const confirmed = bitPerfect || quality === 'dolby' || quality === 'hi-res' || quality === 'lossless';
+  const upgradingWave = !bitPerfect && quality === 'upgrading';
 
-  const iconClass = compact ? 'text-primary/75' : 'text-white/75';
+  const iconClass = compact
+    ? confirmed || upgradingWave
+      ? 'text-primary/75'
+      : 'text-secondary'
+    : confirmed || upgradingWave
+      ? 'text-white/75'
+      : 'text-white/45';
 
-  const glyph = bitPerfect ? (
-    <BitPerfectMark className={iconClass} animateOnEnter={animateBitPerfectEntry} trackKey={videoId} />
-  ) : quality === 'dolby' ? (
-    <DolbyMark className={`animate-enter motion-reduce:animate-none ${iconClass}`} />
-  ) : (
-    <LosslessWave className={iconClass} trackKey={videoId} />
-  );
+  const glyph =
+    bitPerfect ? (
+      <BitPerfectMark
+        className={iconClass}
+        animateOnEnter={animateBitPerfectEntry}
+        trackKey={videoId}
+      />
+    ) : quality === 'dolby' ? (
+      <DolbyMark className={`animate-enter motion-reduce:animate-none ${iconClass}`} />
+    ) : (
+      <LosslessWave className={iconClass} animated={upgradingWave} trackKey={videoId} />
+    );
 
   const openPipeline = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -332,9 +354,13 @@ export function QualityBadge({ className = '', compact = false }: { className?: 
     >
       {glyph}
       <span key={bitPerfect ? 'bit-perfect' : (quality ?? 'quality')} className="inline-block animate-morph motion-reduce:animate-none">
-        <span className="animate-badge-shine" style={shine}>
-          {label}
-        </span>
+        {confirmed ? (
+          <span className="animate-badge-shine" style={shine}>
+            {label}
+          </span>
+        ) : (
+          <span className={upgradingWave ? 'text-white/55 animate-badge-pulse' : 'text-white/45'}>{label}</span>
+        )}
       </span>
     </button>
   );

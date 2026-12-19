@@ -42,7 +42,6 @@ vi.mock('@/state/player', async () => {
 });
 
 import { usePlayer } from '@/state/player';
-import { qualityLabel, qualityOf } from './quality';
 import { useScrubber } from './useScrubber';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,33 +58,12 @@ function MiniplayerHarness() {
 }
 
 function FullscreenHarness() {
-  const { bar, elapsed, remaining, qualityLabel, mixLabel } = useScrubber(false);
+  const { bar, elapsed, remaining, mixLabel, qualityLabel } = useScrubber(false);
   return (
     <div>
       <span ref={elapsed} data-testid="fs-elapsed" />
-      <span ref={qualityLabel} data-testid="fs-quality">
-        <button type="button">Lossless</button>
-      </span>
-      <span ref={mixLabel} data-testid="fs-mixlabel" className="pointer-events-none opacity-0">
-        Mixing
-      </span>
-      <span ref={remaining} data-testid="fs-remaining" />
-      <div ref={bar} data-testid="fs-bar" />
-    </div>
-  );
-}
-
-function FullscreenQualityHarness({ label }: { label: string | null }) {
-  const { bar, elapsed, remaining, qualityLabel, mixLabel } = useScrubber(false);
-  return (
-    <div>
-      <span ref={elapsed} data-testid="fs-elapsed" />
-      <span ref={qualityLabel} data-testid="fs-quality">
-        {label ? <button type="button">{label}</button> : null}
-      </span>
-      <span ref={mixLabel} data-testid="fs-mixlabel" className="pointer-events-none opacity-0">
-        Mixing
-      </span>
+      <span ref={qualityLabel} data-testid="fs-qualitylabel" />
+      <span ref={mixLabel} data-testid="fs-mixlabel" />
       <span ref={remaining} data-testid="fs-remaining" />
       <div ref={bar} data-testid="fs-bar" />
     </div>
@@ -153,6 +131,53 @@ describe('useScrubber Automix timestamp visibility', () => {
     });
     expect(host.querySelector('[data-testid="fs-elapsed"]')).not.toBeNull();
   });
+
+  it('fades qualityLabel out completely before mixLabel fades in so they never collide', async () => {
+    const perfSpy = vi.spyOn(performance, 'now');
+    let now = 1000;
+    perfSpy.mockImplementation(() => now);
+
+    // Step across a full blend entry using deterministic time advancement on rAF frames.
+    await act(async () => {
+      root.render(<FullscreenHarness />);
+    });
+    const qualityEl = host.querySelector('[data-testid="fs-qualitylabel"]') as HTMLSpanElement;
+    const mixEl = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+
+    for (let i = 0; i < 10; i++) {
+      now += 90;
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      const qOpacity = qualityEl.style.opacity === '' ? 1 : Number(qualityEl.style.opacity);
+      const mOpacity = mixEl.style.opacity === '' ? 0 : Number(mixEl.style.opacity);
+      // At no point during the transition are both labels simultaneously visible.
+      expect(qOpacity > 0 && mOpacity > 0).toBe(false);
+    }
+
+    // By the end of the blend entry, quality badge is hidden and Mixing indicator is active.
+    expect(Number(qualityEl.style.opacity)).toBe(0);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(true);
+    expect(Number(mixEl.style.opacity)).toBeGreaterThan(0);
+    expect(mixEl.hasAttribute('data-active')).toBe(true);
+
+    // Now end the blend and step out; they must still never appear simultaneously.
+    mockBeat = null;
+    for (let i = 0; i < 10; i++) {
+      now += 90;
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      const qOpacity = qualityEl.style.opacity === '' ? 1 : Number(qualityEl.style.opacity);
+      const mOpacity = mixEl.style.opacity === '' ? 0 : Number(mixEl.style.opacity);
+      expect(qOpacity > 0 && mOpacity > 0).toBe(false);
+    }
+
+    // Restored cleanly at blend end.
+    expect(mixEl.style.opacity).toBe('0');
+    expect(mixEl.hasAttribute('data-active')).toBe(false);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(false);
+  });
 });
 
 async function settle(ms: number) {
@@ -169,105 +194,25 @@ async function waitUntil(check: () => boolean, timeoutMs = 1500) {
   }
 }
 
-describe('useScrubber quality badge replacement during a mix or crossfade', () => {
-  it('replaces the detected badge with Mixing during a blend and restores it when interrupted', async () => {
-    mockBeat = null;
-    await act(async () => {
-      root.render(<FullscreenHarness />);
-    });
-    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
-    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
-    const elapsed = host.querySelector('[data-testid="fs-elapsed"]') as HTMLSpanElement;
-
-    // At rest the real detected quality is alone on the line.
-    expect(quality.style.opacity).toBe('');
-    expect(quality.inert).toBe(false);
-    expect(mixLabel.style.pointerEvents).toBe('');
-
-    mockBeat = { phase: 0.25 };
-    await settle(120);
-    expect(Number(quality.style.opacity)).toBeGreaterThan(0);
-    expect(Number(quality.style.opacity)).toBeLessThan(1);
-    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
-    expect(mixLabel.style.pointerEvents).toBe('auto');
-    expect(quality.inert).toBe(true);
-    expect(Number(elapsed.style.opacity)).toBeLessThan(1);
-
-    // The blend is cut short: the pulse decays on its own, never stuck on Mixing or blank.
-    mockBeat = null;
-    await waitUntil(() => mixLabel.style.opacity === '0');
-    expect(quality.style.opacity).toBe('');
-    expect(quality.inert).toBe(false);
-    expect(mixLabel.style.pointerEvents).toBe('');
-    expect(elapsed.style.opacity).toBe('');
-  });
-
-  it('treats a plain crossfade as mixing even without an Automix beat, and recovers if it stops', async () => {
+describe('useScrubber Mixing label for a plain crossfade', () => {
+  it('shows Mixing for a crossfade with no Automix beat, and brings the badge back when it stops', async () => {
     mockBeat = null;
     mockCrossfading = true;
     await act(async () => {
       root.render(<FullscreenHarness />);
     });
-    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
-    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+    const qualityEl = host.querySelector('[data-testid="fs-qualitylabel"]') as HTMLSpanElement;
+    const mixEl = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
 
-    await settle(120);
-    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
-    expect(Number(quality.style.opacity)).toBeLessThan(1);
-    expect(quality.inert).toBe(true);
+    await waitUntil(() => mixEl.hasAttribute('data-active'));
+    expect(Number(mixEl.style.opacity)).toBeGreaterThan(0);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(true);
 
     // Cancelled or failed crossfade: the flag clears and the badge comes back.
     mockCrossfading = false;
-    await waitUntil(() => mixLabel.style.opacity === '0');
-    expect(quality.style.opacity).toBe('');
-    expect(quality.inert).toBe(false);
-    expect(mixLabel.style.pointerEvents).toBe('');
-  });
-});
-
-describe('useScrubber badge replacement with the quality filter', () => {
-  it('restores an allowed detected label after a mix', async () => {
-    mockBeat = null;
-    const label = qualityLabel(
-      qualityOf({ codec: 'FLAC', bitDepth: 24, sampleRateHz: 96_000, bitrateKbps: null }, false),
-    );
-    expect(label).toBe('Hi-Res Lossless');
-    await act(async () => {
-      root.render(<FullscreenQualityHarness label={label} />);
-    });
-    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
-    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
-    expect(quality.textContent).toBe('Hi-Res Lossless');
-
-    mockBeat = { phase: 0.25 };
-    await settle(120);
-    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
-    expect(Number(quality.style.opacity)).toBeLessThan(1);
-
-    mockBeat = null;
-    await waitUntil(() => mixLabel.style.opacity === '0');
-    expect(quality.style.opacity).toBe('');
-    expect(quality.textContent).toBe('Hi-Res Lossless');
-  });
-
-  it('shows Mixing for a disallowed stream and leaves no badge behind afterwards', async () => {
-    mockBeat = null;
-    const label = qualityLabel(qualityOf({ codec: 'AAC', bitDepth: null, sampleRateHz: null, bitrateKbps: 128 }, false));
-    expect(label).toBeNull();
-    await act(async () => {
-      root.render(<FullscreenQualityHarness label={label} />);
-    });
-    const quality = host.querySelector('[data-testid="fs-quality"]') as HTMLSpanElement;
-    const mixLabel = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
-    expect(quality.textContent).toBe('');
-
-    mockBeat = { phase: 0.25 };
-    await settle(120);
-    expect(Number(mixLabel.style.opacity)).toBeGreaterThan(0);
-
-    mockBeat = null;
-    await waitUntil(() => mixLabel.style.opacity === '0');
-    expect(quality.style.opacity).toBe('');
-    expect(quality.textContent).toBe('');
+    await waitUntil(() => qualityEl.style.opacity === '');
+    expect(mixEl.style.opacity).toBe('0');
+    expect(mixEl.hasAttribute('data-active')).toBe(false);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(false);
   });
 });
