@@ -56,10 +56,11 @@ function MiniplayerHarness() {
 }
 
 function FullscreenHarness() {
-  const { bar, elapsed, remaining, mixLabel } = useScrubber(false);
+  const { bar, elapsed, remaining, mixLabel, qualityLabel } = useScrubber(false);
   return (
     <div>
       <span ref={elapsed} data-testid="fs-elapsed" />
+      <span ref={qualityLabel} data-testid="fs-qualitylabel" />
       <span ref={mixLabel} data-testid="fs-mixlabel" />
       <span ref={remaining} data-testid="fs-remaining" />
       <div ref={bar} data-testid="fs-bar" />
@@ -126,5 +127,52 @@ describe('useScrubber Automix timestamp visibility', () => {
       root.render(<FullscreenHarness />);
     });
     expect(host.querySelector('[data-testid="fs-elapsed"]')).not.toBeNull();
+  });
+
+  it('fades qualityLabel out completely before mixLabel fades in so they never collide', async () => {
+    const perfSpy = vi.spyOn(performance, 'now');
+    let now = 1000;
+    perfSpy.mockImplementation(() => now);
+
+    // Step across a full blend entry using deterministic time advancement on rAF frames.
+    await act(async () => {
+      root.render(<FullscreenHarness />);
+    });
+    const qualityEl = host.querySelector('[data-testid="fs-qualitylabel"]') as HTMLSpanElement;
+    const mixEl = host.querySelector('[data-testid="fs-mixlabel"]') as HTMLSpanElement;
+
+    for (let i = 0; i < 10; i++) {
+      now += 90;
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      const qOpacity = qualityEl.style.opacity === '' ? 1 : Number(qualityEl.style.opacity);
+      const mOpacity = mixEl.style.opacity === '' ? 0 : Number(mixEl.style.opacity);
+      // At no point during the transition are both labels simultaneously visible.
+      expect(qOpacity > 0 && mOpacity > 0).toBe(false);
+    }
+
+    // By the end of the blend entry, quality badge is hidden and Mixing indicator is active.
+    expect(Number(qualityEl.style.opacity)).toBe(0);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(true);
+    expect(Number(mixEl.style.opacity)).toBeGreaterThan(0);
+    expect(mixEl.hasAttribute('data-active')).toBe(true);
+
+    // Now end the blend and step out; they must still never appear simultaneously.
+    mockBeat = null;
+    for (let i = 0; i < 10; i++) {
+      now += 90;
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      const qOpacity = qualityEl.style.opacity === '' ? 1 : Number(qualityEl.style.opacity);
+      const mOpacity = mixEl.style.opacity === '' ? 0 : Number(mixEl.style.opacity);
+      expect(qOpacity > 0 && mOpacity > 0).toBe(false);
+    }
+
+    // Restored cleanly at blend end.
+    expect(mixEl.style.opacity).toBe('0');
+    expect(mixEl.hasAttribute('data-active')).toBe(false);
+    expect(qualityEl.hasAttribute('data-hidden')).toBe(false);
   });
 });

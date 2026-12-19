@@ -185,6 +185,7 @@ export interface ListedDownloadFile {
 
 interface DesktopApi {
   platform: string;
+  deviceHeading?: () => Promise<string | null>;
   settings: {
     get(): Promise<DesktopSettings>;
     set(change: Partial<DesktopSettings>): Promise<DesktopSettings>;
@@ -303,6 +304,40 @@ export interface UpdateSnapshot {
 
 export const desktop: DesktopApi | null =
   typeof window !== 'undefined' ? ((window as { bitchordDesktop?: DesktopApi }).bitchordDesktop ?? null) : null;
+
+let cachedDeviceHeading: { api: DesktopApi; heading: string } | null = null;
+
+/** Fetches and caches the desktop OS/version log heading from the Electron main process. */
+export async function warmDesktopLogHeading(api: DesktopApi | null = desktop): Promise<string | null> {
+  if (!api?.deviceHeading) return null;
+  const heading = await api.deviceHeading().catch(() => null);
+  if (heading) cachedDeviceHeading = { api, heading };
+  return heading;
+}
+
+if (desktop?.deviceHeading) {
+  void warmDesktopLogHeading(desktop);
+}
+
+/** Returns `[BITCHORD DESKTOP ...]` for copied logs on desktop, or null in plain web browsers. */
+export function getDesktopLogHeading(api: DesktopApi | null = desktop): string | null {
+  if (!api) return null;
+  if (cachedDeviceHeading?.api === api) return cachedDeviceHeading.heading;
+  const os =
+    api.platform === 'win32'
+      ? 'Windows'
+      : api.platform === 'darwin'
+        ? 'macOS'
+        : api.platform === 'linux'
+          ? 'Linux'
+          : api.platform;
+  return `[BITCHORD DESKTOP ${os}]`;
+}
+
+/** Resets cached heading; intended for unit tests. */
+export function resetDesktopLogHeadingForTests(): void {
+  cachedDeviceHeading = null;
+}
 
 export const desktopSettingsKey = ['desktop', 'settings'] as const;
 const settingsKey = desktopSettingsKey;

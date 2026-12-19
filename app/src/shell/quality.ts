@@ -14,7 +14,11 @@ export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'samp
   const codec = stream?.codec?.toLowerCase().replace(/[\s_]+/g, '-') ?? null;
   const dolby = !!codec && (isDolbyAtmos({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) || codec.includes('dolby'));
   if (dolby) return 'dolby';
-  const lossless = !!codec && isLossless({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) === true;
+  // A known codec decides; a bit depth only counts when the codec is unknown, since addons
+  // and exclusive sessions report one for lossy streams too (AAC with bitDepth 16).
+  const lossless = codec
+    ? isLossless({ codec, kbps: null, sampleRateHz: null, bitDepth: null }) === true
+    : typeof stream?.bitDepth === 'number' && stream.bitDepth > 0;
   if (upgrading && !lossless) return 'upgrading';
   if (lossless) return (stream!.bitDepth ?? 0) > HI_RES_BITS || (stream!.sampleRateHz ?? 0) > HI_RES_RATE_HZ ? 'hi-res' : 'lossless';
   if ((stream?.bitrateKbps ?? 0) >= HI_QUALITY_KBPS) return 'high';

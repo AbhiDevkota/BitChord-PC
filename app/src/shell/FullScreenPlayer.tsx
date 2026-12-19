@@ -109,9 +109,18 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
   return { maximized, fullscreen, toggle };
 }
 
+const MIXING_CHARS = [
+  { ch: 'M', delay: '220ms' },
+  { ch: 'i', delay: '110ms' },
+  { ch: 'x', delay: '0ms' },
+  { ch: 'i', delay: '0ms' },
+  { ch: 'n', delay: '110ms' },
+  { ch: 'g', delay: '220ms' },
+] as const;
+
 /** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
 function Scrubber({ paused = false }: { paused?: boolean }) {
-  const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber(paused);
+  const { bar, elapsed, remaining, mixLabel, qualityLabel, dragging, handlers } = useScrubber(paused);
   const { sheenVisible } = useVersionSwitching();
   return (
     <div className="group/scrub" data-dragging={dragging || undefined}>
@@ -138,23 +147,31 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
       <div className="relative mt-0.5 flex justify-between type-[500_11px/14px] tabular-nums text-tertiary">
         <span ref={elapsed} />
         {/* The phone's badge between the timestamps: Lossless, Hi-Res Lossless, High quality, Upgrading quality. */}
-        <span className="pointer-events-none absolute inset-x-0 flex justify-center">
-          <QualityBadge />
+        <span
+          ref={qualityLabel}
+          className="pointer-events-none absolute inset-x-0 flex justify-center will-change-[opacity,transform] [&[data-hidden]_button]:pointer-events-none"
+        >
+          <QualityBadge preserveDuringMix />
         </span>
         <span
           ref={mixLabel}
           role="button"
           tabIndex={-1}
           onClick={(e) => {
-            if (!usePlayer.getState().mixing) return;
+            if (!e.currentTarget.hasAttribute('data-active') || !usePlayer.getState().automix) return;
             e.stopPropagation();
             useUi.getState().setAutomixOverviewOpen(true);
           }}
-          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 data-active:pointer-events-auto data-active:cursor-pointer"
-          data-active={usePlayer((s) => s.mixing) || undefined}
+          className="pointer-events-none absolute inset-x-0 flex justify-center text-secondary opacity-0 will-change-[opacity,transform] data-active:pointer-events-auto data-active:cursor-pointer"
           aria-hidden="true"
         >
-          Mixing
+          <span className="inline-flex items-baseline text-primary">
+            {MIXING_CHARS.map((c, idx) => (
+              <span key={idx} className="mix-char inline-block will-change-transform motion-reduce:animate-none" style={{ animationDelay: c.delay }}>
+                {c.ch}
+              </span>
+            ))}
+          </span>
         </span>
         <span ref={remaining} />
       </div>

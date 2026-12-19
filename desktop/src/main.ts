@@ -16,6 +16,7 @@ import { releaseMemoryWhileHidden } from './memory';
 import { attachTrayWindow, closeToTray, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders } from './appPaths';
+import { detectDesktopLogHeading } from './deviceInfo';
 import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
@@ -346,10 +347,12 @@ app.on('second-instance', showMainWindow);
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
   const update = await setUpTray(() => mainWindow, createMainWindow);
+  const deviceHeading = detectDesktopLogHeading(app.getVersion());
   ipcMain.handle('bitchord-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
   ipcMain.handle('bitchord-desktop:set-settings', (event, change: unknown) =>
     fromPage(event) && change && typeof change === 'object' ? update(change) : null,
   );
+  ipcMain.handle('bitchord-desktop:device-heading', (event) => (fromPage(event) ? deviceHeading : null));
 }
 
 /** Serves embedded cover art directly from downloaded audio files inside `BitChord/songs`. */
@@ -375,7 +378,11 @@ function serveDownloadedCovers(): void {
 }
 
 app.whenReady().then(async () => {
-  ensureAppFolders();
+  try {
+    ensureAppFolders();
+  } catch (error) {
+    console.error('BitChord: failed creating app folders', error);
+  }
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);
   serveDownloadedCovers();
