@@ -51,6 +51,7 @@ import type { Track } from '@/data/music/types';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { useUpgrades } from '@/addons/upgrade';
 import { config } from '@/config';
+import { getDesktopLogHeading } from '@/desktop';
 import { useParty } from '@/party/listenTogether';
 import {
   cancelDownload,
@@ -508,12 +509,14 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
   );
 }
 
-/** The phone's Copy log: this track's log lines, then its stats for nerds. */
-function copyLog(track: Track) {
+/** Formats the copied debug log text for [track], prepending the desktop heading when running in Electron. */
+export function formatCopyLogText(track: Track): { text: string; lineCount: number } {
   const np = usePlayer.getState().nowPlaying;
   const ids = new Set([track.videoId, ...(np?.videoId === track.videoId ? (np.aliasVideoIds ?? []) : [])]);
   const lines = useTrackLog.getState().lines.filter((line) => line.about && ids.has(line.about));
+  const heading = getDesktopLogHeading();
   const text = [
+    ...(heading ? [heading] : []),
     `${track.title} — ${track.artists.map((a) => a.name).join(', ')} (${track.videoId})`,
     ...lines.map((line) => `+${(line.t / 1000).toFixed(3)}s ${line.level.toUpperCase()[0]} ${line.message}`),
   ];
@@ -525,7 +528,13 @@ function copyLog(track: Track) {
     if (np.format) text.push(`Format: ${np.format}`);
     if (np.loudnessDb != null) text.push(`Loudness: ${np.loudnessDb.toFixed(1)} dB`);
   }
-  void copyText(text.join('\n'), `Copied ${lines.length} log line${lines.length === 1 ? '' : 's'}`);
+  return { text: text.join('\n'), lineCount: lines.length };
+}
+
+/** The phone's Copy log: this track's log lines, then its stats for nerds. */
+function copyLog(track: Track) {
+  const { text, lineCount } = formatCopyLogText(track);
+  void copyText(text, `Copied ${lineCount} log line${lineCount === 1 ? '' : 's'}`);
 }
 
 /** Android-parity Download row: stays open to show live progress ring + %, flips to Downloaded, then auto-collapses. */
