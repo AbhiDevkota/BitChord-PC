@@ -27,6 +27,11 @@ describe('discord audio quality line', () => {
     );
   });
 
+  it('gives a lossy codec no line, even when its source reports a bit depth', () => {
+    expect(discordAudioQualityLine(stats({ codec: 'aac', bitrateKbps: 320, bitDepth: 16 }))).toBeNull();
+    expect(discordAudioQualityLine(stats({ codec: 'mp3', bitrateKbps: 320, bitDepth: 24, sampleRateHz: 96_000 }))).toBeNull();
+  });
+
   it('calls anything past CD quality Hi-Res Lossless', () => {
     expect(discordAudioQualityLine(stats({ bitDepth: 24, sampleRateHz: 96_000 }))).toMatch(
       /^Hi-Res Lossless · FLAC/,

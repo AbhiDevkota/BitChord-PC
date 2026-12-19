@@ -11,12 +11,15 @@ function isQueueHoldingSource(source: QueueSource): boolean {
   return queue.slice(index).some((e) => e.tier === 'context' && e.source?.type === source.type && e.source?.id === source.id);
 }
 
-function keepPlaylistQueueFilled(context: ListContext, tracksCount: number): void {
+function keepPlaylistQueueFilled(context: ListContext, tracks: Track[], ordered: boolean): void {
   const { source } = context;
   if (source.type !== 'playlist' || !source.id || source.id.startsWith('spotify:')) return;
   const cached = playlistCachedTracks(source.id);
   // Skip when playing a search-filtered subset so unrequested tracks don't inject into the filtered queue.
-  if (!cached.length || tracksCount < cached.length) return;
+  if (!cached.length || tracks.length < cached.length) return;
+  // Skip when the list is sorted: the later pages come in the playlist's own order and would
+  // land after the sorted part unsorted. (Shuffle reorders the queue anyway, so it's exempt.)
+  if (ordered && cached.some((t, i) => tracks[i]?.videoId !== t.videoId)) return;
 
   const playlistId = source.id;
   const token = ++playlistFillToken;
@@ -86,7 +89,7 @@ export function prepareTracks(
 /** An album, playlist or list of songs, from [startIndex]: the list becomes the queue's context. */
 export function playList(tracks: Track[], startIndex: number, context: ListContext) {
   usePlayer.getState().playTracks(prepareTracks(tracks, context), startIndex, context.source);
-  keepPlaylistQueueFilled(context, tracks.length);
+  keepPlaylistQueueFilled(context, tracks, true);
 }
 
 /** The header's Shuffle: shuffle on, and the list from a random track (avoiding repeating the playing track). */
@@ -103,5 +106,5 @@ export function shuffleList(tracks: Track[], context: ListContext) {
     ? otherIndices[Math.floor(Math.random() * otherIndices.length)]!
     : Math.floor(Math.random() * tracks.length);
   player.playTracks(prepareTracks(tracks, context), startIndex, context.source);
-  keepPlaylistQueueFilled(context, tracks.length);
+  keepPlaylistQueueFilled(context, tracks, false);
 }
