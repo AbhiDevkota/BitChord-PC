@@ -107,6 +107,8 @@ interface WindowControls {
   minimize(): void;
   maximize(): void;
   close(): void;
+  /** macOS only: shows or hides the native traffic lights (an older shell may lack it). */
+  setVisible?(on: boolean): void;
 }
 
 interface DesktopWindow {

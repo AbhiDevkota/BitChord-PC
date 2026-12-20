@@ -169,6 +169,8 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
     minimize: () => ipcRenderer.send('window:minimize'),
     maximize: () => ipcRenderer.send('window:maximize'),
     close: () => ipcRenderer.send('window:close'),
+    // macOS only: its native traffic lights, hidden while the full-screen player covers the window.
+    setVisible: (on: boolean) => ipcRenderer.send('window:set-buttons-visible', on),
   },
   window: {
     state: () => ipcRenderer.invoke('bitchord-window:state'),
