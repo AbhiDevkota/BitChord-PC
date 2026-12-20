@@ -159,6 +159,7 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
     cancel: () => ipcRenderer.invoke('bitchord-update:cancel'),
     install: () => ipcRenderer.invoke('bitchord-update:install'),
     openRelease: () => ipcRenderer.invoke('bitchord-update:open-release'),
+    notes: () => ipcRenderer.invoke('bitchord-update:notes'),
     onChange: (callback: (snapshot: unknown) => void) => {
       const handler = (_event: unknown, value: unknown) => callback(value);
       ipcRenderer.on('bitchord-update:event', handler);

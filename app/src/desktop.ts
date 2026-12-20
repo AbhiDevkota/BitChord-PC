@@ -266,6 +266,8 @@ interface DesktopApi {
     cancel(): Promise<void>;
     install(): Promise<boolean>;
     openRelease(): Promise<void>;
+    /** The running version's own release notes (GitHub), for the version number's "What's new". */
+    notes?(): Promise<{ version: string; notes: string | null; releaseUrl: string | null } | null>;
     onChange(callback: (snapshot: UpdateSnapshot) => void): () => void;
   };
   /** BitChord Connect: phones running BitChord on this network (desktop/src/connect). */
