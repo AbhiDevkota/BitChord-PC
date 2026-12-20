@@ -33,6 +33,7 @@ import { useKaraoke } from '@/playback/karaoke/store';
 import { trackLog } from '@/playback/trackLog';
 import type { LoadedTrack, SourceMergeResult, StreamStats, TrackMeta, YouTubeEngine } from '@/playback/youtube/engine';
 import type { AutomixGraph, AutoDJSnapshot } from '@/playback/automix';
+import { audioState, trace } from '@/playback/automix/engine/trace';
 
 export interface NowPlaying {
   videoId: string;
@@ -553,6 +554,7 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
         },
         finished: () => {
           const promoted = all[active]!;
+          trace(`FINISHED: active=${active}`, `promoted ${audioState(promoted.audio)}`, `stopped ${audioState(all[1 - active]!.audio)}`);
           void all[1 - active]!.engine
             .stop()
             .catch(() => {})
@@ -617,6 +619,11 @@ function automixHandoff() {
   mixLoaded = null;
   const plan = planNext(true);
   const entry = plan?.kind === 'index' ? plan.queue[plan.index] : undefined;
+  trace(
+    `HANDOFF host: active=${active} loaded=${loaded?.videoId ?? null} planned=${entry?.track.videoId ?? null} kind=${plan?.kind ?? null}`,
+    `A ${audioState(decks[0]!.audio)}`,
+    `B ${audioState(decks[1]!.audio)}`,
+  );
   if (!plan || plan.kind !== 'index' || !entry || !loaded || entry.track.videoId !== loaded.videoId) {
     trackLog.w('automix handoff found the queue moved; playing on', loaded?.videoId ?? null);
     graph?.dj.cancel();
