@@ -111,6 +111,8 @@ export default function PlaybackSettingsPage() {
   // In a Listen Together party every track change is a straight cut (state/player.ts, syncPartyMixing).
   const inParty = useParty((state) => !!state.code);
   const mixingHeld = mixerBypassed || inParty;
+  // Automix overrides the crossfade length, so that row greys out while it is on.
+  const crossfadeHeld = mixingHeld || automix;
 
   const reloadForModeSwitch = () => {
     void import('@/state/player').then((m) => m.rebindAudioOutputMode());
@@ -129,7 +131,7 @@ export default function PlaybackSettingsPage() {
             onChange={setAutoplay}
           />
           <label
-            className={`${settingsUi.controlRow} ${mixingHeld ? 'cursor-not-allowed opacity-50 hover:bg-transparent' : ''}`}
+            className={`${settingsUi.controlRow} ${crossfadeHeld ? 'cursor-not-allowed opacity-50 hover:bg-transparent' : ''}`}
           >
             <span className={settingsUi.rowIcon} aria-hidden="true">
               <AudioLines size={18} />
@@ -147,7 +149,7 @@ export default function PlaybackSettingsPage() {
             <Select<number>
               label="Crossfade"
               value={crossfadeSec}
-              disabled={mixingHeld}
+              disabled={crossfadeHeld}
               options={CROSSFADE_CHOICES.map((seconds) => ({ value: seconds, label: seconds === 0 ? 'Off' : `${seconds} seconds` }))}
               onChange={setCrossfade}
             />
