@@ -123,7 +123,10 @@ export function stepMixPulse(
   } else {
     p.phase += dt / BREATH_SEC;
     p.ripple = wrap01(p.ripple + dt / RIPPLE_FALLBACK_SEC);
-    if (beat) p.locked = false;
+    // No beat to follow, whether a crossfade (no phase) or no blend at all: the next blend
+    // re-locks to its own beat and measures its own tempo, rather than keeping this one's.
+    p.locked = false;
+    p.rateInit = false;
   }
   p.phase = wrap01(p.phase);
 

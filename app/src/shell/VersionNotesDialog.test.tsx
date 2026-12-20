@@ -13,6 +13,11 @@ describe('firstImage', () => {
     expect(firstImage(body)).toEqual({ url: 'https://example.com/b.png', without: '\nDone' });
   });
 
+  it('takes the earliest image as the banner and strips every other one', () => {
+    const body = '<img alt="" src="https://example.com/b.png" width="1280">\nNotes\n![shot](https://example.com/s.png)\nEnd';
+    expect(firstImage(body)).toEqual({ url: 'https://example.com/b.png', without: '\nNotes\n\nEnd' });
+  });
+
   it('is null when the body has no image', () => {
     expect(firstImage('## What is new\n- things')).toBeNull();
   });

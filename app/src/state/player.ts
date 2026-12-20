@@ -805,7 +805,8 @@ function convertMusicOnly(at: number): Promise<void> {
         title: now.track.title || cut.title,
         artists: now.track.artists.length ? now.track.artists : cut.artists,
         album: now.track.album ?? cut.album,
-        durationSec: now.track.durationSec ?? cut.durationSec,
+        // The length belongs to what streams: a video's intro and outro aren't in the cut.
+        durationSec: cut.durationSec ?? now.track.durationSec,
         explicit: now.track.explicit || cut.explicit,
         thumbnail: now.track.thumbnail ?? cut.thumbnail,
         // The cut is audio: no video surface for it, whatever the row was.

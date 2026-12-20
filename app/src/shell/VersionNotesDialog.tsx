@@ -6,16 +6,23 @@ import { ReleaseNotes } from './ReleaseNotes';
 /** Shown when the release notes carry no image of their own. */
 const FALLBACK_BANNER = 'https://raw.githubusercontent.com/kushagrasinghx/BitChord/main/Banner.png';
 
-const IMAGE_MARKDOWN = /!\[[^\]]*\]\(\s*<?(https?:\/\/[^)\s>]+)>?[^)]*\)/i;
-const IMAGE_HTML = /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/i;
+/** Every image a body embeds: a Markdown image or an HTML `<img>`. */
+const IMAGES = /!\[[^\]]*\]\([^)]*\)|<img\b[^>]*>/gi;
+const MARKDOWN_SRC = /^!\[[^\]]*\]\(\s*<?(https?:\/\/[^)\s>]+)/i;
+const HTML_SRC = /\bsrc=["'](https?:\/\/[^"']+)["']/i;
 
-/** The first image a release body embeds (its banner), and the body without it. */
+/**
+ * The first image a release body embeds (its banner), whichever form it takes, and the
+ * body without any image: ReleaseNotes draws text only, so any other image would show as
+ * raw markup.
+ */
 export function firstImage(markdown: string): { url: string; without: string } | null {
-  const match = IMAGE_MARKDOWN.exec(markdown) ?? IMAGE_HTML.exec(markdown);
-  if (!match || match.index === undefined) return null;
-  const url = match[1];
-  if (!url) return null;
-  return { url, without: markdown.slice(0, match.index) + markdown.slice(match.index + match[0].length) };
+  let url: string | null = null;
+  const without = markdown.replace(IMAGES, (image) => {
+    url ??= (MARKDOWN_SRC.exec(image) ?? HTML_SRC.exec(image))?.[1] ?? null;
+    return '';
+  });
+  return url ? { url, without } : null;
 }
 
 interface VersionNotes {
@@ -32,7 +39,8 @@ interface VersionNotes {
  */
 export function VersionNotesDialog({ version, onClose }: { version: string; onClose: () => void }) {
   const [state, setState] = useState<{ loading: boolean; notes: VersionNotes | null }>({ loading: true, notes: null });
-  const [failedBanner, setFailedBanner] = useState<string | null>(null);
+  // Every banner address that failed to load, so none is tried twice (two failing ones would otherwise alternate).
+  const [failedBanners, setFailedBanners] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => {
     let alive = true;
@@ -48,9 +56,9 @@ export function VersionNotesDialog({ version, onClose }: { version: string; onCl
   const embedded = state.notes?.notes ? firstImage(state.notes.notes) : null;
   // The release's own banner, then the fallback if it has none (or fails to load).
   const banner =
-    embedded && failedBanner !== embedded.url
+    embedded && !failedBanners.has(embedded.url)
       ? embedded.url
-      : failedBanner !== FALLBACK_BANNER
+      : !failedBanners.has(FALLBACK_BANNER)
         ? FALLBACK_BANNER
         : null;
 
@@ -87,7 +95,7 @@ export function VersionNotesDialog({ version, onClose }: { version: string; onCl
           loading="lazy"
           referrerPolicy="no-referrer"
           className="w-full rounded-[10px] object-cover"
-          onError={() => setFailedBanner(banner)}
+          onError={() => setFailedBanners((failed) => new Set(failed).add(banner))}
         />
       )}
       {state.notes?.notes && (

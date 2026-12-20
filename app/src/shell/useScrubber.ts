@@ -70,9 +70,12 @@ export function useScrubber(pausedByHost = false, { hideTimestampsDuringMix = tr
       const base = Math.min(1, Math.max(0, duration > 0 ? time / duration : 0));
       // An Automix blend reports its beat; a plain crossfade has none, so the pulse
       // breathes freely while it steps. A cancelled or failed fade stops feeding it.
-      const beat = dragging === null ? (getMixBeat() ?? (isCrossfading() ? { phase: null } : null)) : null;
+      // The pulse is shared by every scrubber on screen, so it is stepped from the mix alone:
+      // a drag on one of them must not pull the others' "Mixing" and glow down mid-blend.
+      const beat = getMixBeat() ?? (isCrossfading() ? { phase: null } : null);
       const mix = stepSharedMix(performance.now(), beat, paused);
-      const progress = base + (1 - base) * mix.cover;
+      // Only the dragged bar gives up the mix's cover, to show where the drag is.
+      const progress = dragging !== null ? base : base + (1 - base) * mix.cover;
       element.style.transform = `scaleX(${progress})`;
       if (mix.active || lastMixActive) {
         element.style.opacity = mix.active ? String(mix.alpha) : '';

@@ -15,6 +15,19 @@ import {
 } from './mixSync';
 
 describe('mixSync ripple & beat clock', () => {
+  it('re-locks to the next blend’s beat after a blend ends', () => {
+    const pulse = createMixPulse();
+    stepMixPulse(pulse, 1000, { phase: 0.4 }, false);
+    stepMixPulse(pulse, 1025, { phase: 0.45 }, false);
+    // The blend ends: no beat at all.
+    stepMixPulse(pulse, 1050, null, false);
+    expect(pulse.locked).toBe(false);
+    expect(pulse.rateInit).toBe(false);
+    // The next blend starts on a downbeat: the ripple aligns to it, as on the first blend.
+    const next = stepMixPulse(pulse, 1075, { phase: 0 }, false);
+    expect(next.ripplePhase).toBeCloseTo(0.25, 5);
+  });
+
   it('peaks center-outward ripple on downbeats when beat phase is provided', () => {
     const pulse = createMixPulse();
     // 120 BPM (0.5s per beat): initial lock on downbeat (beat.phase = 0) aligns ripplePhase to 0.25 peak.

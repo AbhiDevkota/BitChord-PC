@@ -21,15 +21,17 @@ export function WindowControls() {
   const [windowFullScreen, setWindowFullScreen] = useState(false);
   // macOS keeps its native traffic lights even with the title bar hidden. They sit
   // over the page, so the full-screen player (with chrome of its own) hides them
-  // while it is open - and they stay hidden when OS full screen is left, which is
-  // when macOS would bring them back.
+  // while it is open. Entering or leaving OS full screen is when macOS resets them,
+  // so the choice is applied again then; OS full screen alone never hides them, or
+  // the menu-bar reveal would have no buttons to leave it with.
   useEffect(() => {
     if (!mac || !desktop?.window) return;
     void desktop.window.state().then((s) => setWindowFullScreen(s.fullscreen));
     return desktop.window.onStateChange?.((s) => setWindowFullScreen(s.fullscreen));
   }, [mac]);
   useEffect(() => {
-    if (mac) desktop?.windowControls?.setVisible?.(!fullScreen && !windowFullScreen);
+    if (mac) desktop?.windowControls?.setVisible?.(!fullScreen);
+    // windowFullScreen is a dependency only to re-apply the choice after macOS resets it.
   }, [mac, fullScreen, windowFullScreen]);
 
   if (!desktop?.windowControls) return null;
