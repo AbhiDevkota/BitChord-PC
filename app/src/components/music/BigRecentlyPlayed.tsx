@@ -52,12 +52,12 @@ function HeroRecentCard({
           onPlayOrToggle();
         }
       }}
-      className="group/hero relative isolate flex h-[165px] w-[300px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[18px] border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] px-4 py-4 text-left shadow-[0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(150%)_blur(18px)] transition-[border-color,transform] duration-200 hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[316px]"
+      className="group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[18px] border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] px-4 py-4 text-left shadow-[0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(150%)_blur(18px)] transition-[border-color,transform] duration-200 hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px]"
     >
       {/* Album cover with hover-only circular Play/Pause button at bottom center. */}
       <div className="relative shrink-0 pb-2.5">
-        <div className="relative w-[96px] rounded-[12px] shadow-[0_10px_24px_rgb(0_0_0/0.45)]">
-          <Artwork src={track.thumbnail} displayWidth={200} aspect={1} radius="12px" eager />
+        <div className="relative w-[112px] rounded-[13px] shadow-[0_10px_24px_rgb(0_0_0/0.45)]">
+          <Artwork src={track.thumbnail} displayWidth={240} aspect={1} radius="13px" eager />
         </div>
         <button
           type="button"
@@ -66,22 +66,22 @@ function HeroRecentCard({
             e.stopPropagation();
             onPlayOrToggle();
           }}
-          className="absolute bottom-[-2px] left-1/2 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-white/15 bg-[rgb(12_12_14/0.86)] text-white opacity-0 shadow-[0_6px_16px_rgb(0_0_0/0.55)] [backdrop-filter:blur(10px)] transition-[opacity,transform,background-color] duration-150 group-hover/hero:opacity-100 hover:scale-105 hover:bg-key-bg focus-visible:opacity-100 active:scale-95"
+          className="absolute bottom-[-2px] left-1/2 grid size-9 -translate-x-1/2 place-items-center rounded-full border border-white/15 bg-[rgb(12_12_14/0.86)] text-white opacity-0 shadow-[0_6px_16px_rgb(0_0_0/0.55)] [backdrop-filter:blur(10px)] transition-[opacity,transform,background-color] duration-150 group-hover/hero:opacity-100 hover:scale-105 hover:bg-key-bg focus-visible:opacity-100 active:scale-95"
         >
-          {isPlaying ? <PauseIcon size={14} /> : <PlayIcon size={14} className="translate-x-[1px]" />}
+          {isPlaying ? <PauseIcon size={15} /> : <PlayIcon size={15} className="translate-x-[1px]" />}
         </button>
       </div>
 
       {/* Track title & uppercase artist */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 self-center pr-2 pb-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center pr-2 pb-3">
         <div className="flex min-w-0 items-start gap-1">
-          <h3 className="line-clamp-2 text-[15px] leading-[19px] font-semibold tracking-[-0.01em] text-primary">
+          <h3 className="line-clamp-2 text-[17px] leading-[21px] font-semibold tracking-[-0.01em] text-primary">
             {track.title}
           </h3>
           {track.explicit && <ExplicitBadge />}
         </div>
         {artist && (
-          <p className="truncate text-[11px] leading-[14px] font-medium tracking-[0.06em] uppercase text-secondary">
+          <p className="truncate text-[12px] leading-[15px] font-medium tracking-[0.06em] uppercase text-secondary">
             {artist}
           </p>
         )}
