@@ -1,5 +1,5 @@
 ﻿import { lazy, Suspense, useEffect, useState } from 'react';
-import { AudioLines, ChevronRight, Gauge, Layers, Link2, Palette, PenTool, Quote, ShieldCheck } from 'lucide-react';
+import { AudioLines, ChevronRight, Gauge, Layers, Link2, Palette, PenTool, Quote, ShieldCheck, TvMinimalPlay } from 'lucide-react';
 import { config } from '@/config';
 import { PageHeader } from '@/components/PageHeader';
 import { useAppleSettings, type MotionQuality } from '@/data/apple/motionArt';
@@ -187,6 +187,8 @@ export default function AppearanceSettingsPage() {
   const [lyrics, setLyrics] = useState(false);
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
+  const bigMode = useUi((s) => s.bigMode);
+  const setBigMode = useUi((s) => s.setBigMode);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
   const setFullScreenTheme = useUi((s) => s.setFullScreenTheme);
   const motion = useAppleSettings((s) => s.motion);
@@ -268,6 +270,17 @@ export default function AppearanceSettingsPage() {
             icon={<AudioLines size={18} />}
             checked={preferSyllables}
             onChange={setPreferSyllables}
+          />
+        </section>
+
+        <h2 className={settingsUi.sectionHeader}>Experimental Feature</h2>
+        <section className={settingsUi.group}>
+          <Toggle
+            label="Enable BitChord Big Mode"
+            detail="Step into a fresh, spacious BitChord — bigger, brighter, and made to make every listen feel special."
+            icon={<TvMinimalPlay size={18} />}
+            checked={bigMode}
+            onChange={setBigMode}
           />
         </section>
       </div>

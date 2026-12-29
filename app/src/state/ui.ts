@@ -32,6 +32,9 @@ interface UiState {
   /** Appearance: follows the OS ('system'), or forced 'light' / 'dark'. */
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
+  /** Experimental: BitChord Big Mode toggle (UI/behavior TBD). */
+  bigMode: boolean;
+  setBigMode: (enabled: boolean) => void;
   /** Open modals that push the underlying surface back. */
   modalDepth: number;
   pushModalDepth: () => void;
@@ -51,6 +54,11 @@ const BANNER_KEY = 'bitchord:install-banner-dismissed';
 const THEME_KEY = 'bitchord:theme';
 const FS_PANEL_KEY = 'bitchord:fs-panel';
 const FS_THEME_KEY = 'bitchord:fs-theme';
+const BIG_MODE_KEY = 'bitchord:big-mode';
+
+function readInitialBigMode(): boolean {
+  return localStorage.getItem(BIG_MODE_KEY) === '1';
+}
 
 function readInitialFsPanel(): FullScreenPanel {
   const saved = localStorage.getItem(FS_PANEL_KEY);
@@ -129,6 +137,12 @@ export const useUi = create<UiState>()((set) => ({
     localStorage.setItem(THEME_KEY, theme);
     applyTheme(theme, true);
     set({ theme });
+  },
+  bigMode: readInitialBigMode(),
+  setBigMode: (bigMode) => {
+    if (bigMode) localStorage.setItem(BIG_MODE_KEY, '1');
+    else localStorage.removeItem(BIG_MODE_KEY);
+    set({ bigMode });
   },
   modalDepth: 0,
   pushModalDepth: () => set((s) => ({ modalDepth: s.modalDepth + 1 })),
