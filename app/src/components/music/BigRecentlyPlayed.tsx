@@ -67,7 +67,7 @@ function HeroRecentCard({
     >
       {/* Album cover with hover-only circular Play/Pause button at bottom center. */}
       <div className="relative shrink-0 pb-2.5">
-        <div className="relative w-[112px] rounded-[13px] shadow-[0_10px_24px_rgb(0_0_0/0.45)]">
+        <div className="relative w-[112px] rounded-[13px] shadow-[0_4px_10px_rgb(0_0_0/0.22)]">
           <Artwork src={track.thumbnail} displayWidth={240} aspect={1} radius="13px" eager />
         </div>
         <button
