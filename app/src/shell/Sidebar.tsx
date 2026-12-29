@@ -230,7 +230,7 @@ function SpotifyNav({ onNavigate }: { onNavigate: () => void }) {
 const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
 
 /** The left glass sidebar (report §1). */
-export function Sidebar() {
+export function Sidebar({ desktopHidden = false }: { desktopHidden?: boolean } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const drawerOpen = useUi((s) => s.drawerOpen);
@@ -246,7 +246,7 @@ export function Sidebar() {
     <>
       {/* Below 484px the sidebar is a drawer opened from the top bar's menu button. */}
       <nav
-        className="glass-pill absolute inset-y-0 left-0 z-(--z-web-chrome) flex w-(--web-navigation-width) flex-col overflow-hidden rounded-none shadow-none! [contain:layout_style] after:shadow-[inset_-1px_0_0_var(--glassMaterialInnerStroke)]! max-sm:w-[min(280px,100vw)] max-sm:-translate-x-full max-sm:transition-transform max-sm:duration-(--duration-panel) max-sm:ease-panel max-sm:will-change-transform max-sm:data-[open=true]:translate-none"
+        className={`glass-pill absolute inset-y-0 left-0 z-(--z-web-chrome) flex w-(--web-navigation-width) flex-col overflow-hidden rounded-none shadow-none! [contain:layout_style] after:shadow-[inset_-1px_0_0_var(--glassMaterialInnerStroke)]! max-sm:w-[min(280px,100vw)] max-sm:-translate-x-full max-sm:transition-transform max-sm:duration-(--duration-panel) max-sm:ease-panel max-sm:will-change-transform max-sm:data-[open=true]:translate-none ${desktopHidden ? 'sm:hidden' : ''}`}
         data-open={drawerOpen}
         aria-label="Main"
       >

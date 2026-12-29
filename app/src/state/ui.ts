@@ -56,8 +56,15 @@ const FS_PANEL_KEY = 'bitchord:fs-panel';
 const FS_THEME_KEY = 'bitchord:fs-theme';
 const BIG_MODE_KEY = 'bitchord:big-mode';
 
+function applyBigMode(enabled: boolean) {
+  if (enabled) document.documentElement.dataset.bigMode = '1';
+  else delete document.documentElement.dataset.bigMode;
+}
+
 function readInitialBigMode(): boolean {
-  return localStorage.getItem(BIG_MODE_KEY) === '1';
+  const enabled = localStorage.getItem(BIG_MODE_KEY) === '1';
+  applyBigMode(enabled);
+  return enabled;
 }
 
 function readInitialFsPanel(): FullScreenPanel {
@@ -142,6 +149,7 @@ export const useUi = create<UiState>()((set) => ({
   setBigMode: (bigMode) => {
     if (bigMode) localStorage.setItem(BIG_MODE_KEY, '1');
     else localStorage.removeItem(BIG_MODE_KEY);
+    applyBigMode(bigMode);
     set({ bigMode });
   },
   modalDepth: 0,

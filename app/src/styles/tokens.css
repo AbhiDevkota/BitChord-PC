@@ -36,6 +36,7 @@
 
   /* ---- Layout ------------------------------------------------------------ */
   --web-navigation-width: 260px;
+  --top-nav-height: 60px;
   --body-gutter: 25px;
   --player-pill-height: 56px;
   --player-bottom-offset: 20px;
@@ -156,6 +157,12 @@
 @media (min-width: 484px) and (max-width: 767.31px) {
   :root {
     --web-navigation-width: 33.8842975207vw;
+  }
+}
+
+@media (min-width: 484px) {
+  :root[data-big-mode='1'] {
+    --web-navigation-width: 0px;
   }
 }
 

@@ -16,6 +16,7 @@ import { useUi } from '@/state/ui';
  */
 export function WindowControls() {
   const pageTint = useCurrentPageTint();
+  const bigMode = useUi((s) => s.bigMode);
   const fullScreen = useUi((s) => s.fullScreen);
   const mac = desktop?.platform === 'darwin';
   const [windowFullScreen, setWindowFullScreen] = useState(false);
@@ -45,7 +46,7 @@ export function WindowControls() {
 
   return (
     <div
-      className="fixed top-0 right-0 z-(--z-web-chrome) flex"
+      className={`fixed top-0 right-0 z-(--z-web-chrome) flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center' : ''}`}
       data-tint={pageTint ? (pageTint.dark ? 'dark' : 'light') : undefined}
       style={
         {
