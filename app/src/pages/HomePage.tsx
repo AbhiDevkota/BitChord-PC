@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/PageHeader';
+import { BigRecentlyPlayed } from '@/components/music/BigRecentlyPlayed';
 import { Shelves, TrackShelf } from '@/components/music/ShelfView';
 import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import { useHome, useLibrary, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
+import { usePlayer } from '@/state/player';
+import { useUi } from '@/state/ui';
 
 const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
@@ -28,6 +31,8 @@ export default function HomePage() {
   const { missing } = useYouTubeReady();
   const home = useHome();
   const recent = useRecentlyPlayed();
+  const bigMode = useUi((s) => s.bigMode);
+  const hasNowPlaying = usePlayer((s) => Boolean(s.nowPlaying));
   const sentinel = useRef<HTMLDivElement>(null);
 
   // Loads the next shelves before the bottom comes into view; after a failed
@@ -71,7 +76,13 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title="Home" />
-      {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
+      {bigMode ? (
+        (recent.length > 0 || hasNowPlaying) && (
+          <BigRecentlyPlayed title={RECENT_TITLE} to="/library/recent" recent={recent} source={RECENT_SOURCE} />
+        )
+      ) : (
+        recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />
+      )}
       <Shelves shelves={shelves} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}
