@@ -1,11 +1,15 @@
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router';
+import { PrefetchLink } from '@/components/PrefetchLink';
 import { PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import { shelfHeader, shelfSection } from '@/components/shelf';
-import type { Track } from '@/data/music/types';
+import type { ArtistRef, Track } from '@/data/music/types';
 import type { QueueSource } from '@/playback/queue/timeline';
+import { albumPageFor, artistPageFor } from '@/shell/nowPlayingLinks';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
 import { ExplicitBadge } from './ExplicitBadge';
+import { albumHref, artistHref } from './links';
 import { TrackLockup } from './Lockups';
 import { playList, playTrack } from './play';
 import { PlayingIndicator } from './PlayingIndicator';
@@ -13,10 +17,6 @@ import { ShelfArrows, ShelfTitle, trackItem, useShelfScroll } from './ShelfView'
 import { TrackMenu } from './TrackMenu';
 
 const ROWS_PER_COLUMN = 4;
-
-function artistLine(track: Track): string {
-  return track.artists.map((a) => a.name).join(', ');
-}
 
 function chunkTracks(tracks: Track[], size: number): Track[][] {
   const groups: Track[][] = [];
@@ -38,7 +38,18 @@ function HeroRecentCard({
   isPlaying: boolean;
   onPlayOrToggle: () => void;
 }) {
-  const artist = artistLine(track);
+  const navigate = useNavigate();
+  const albumTo = albumHref(track.album?.id ?? null);
+
+  const openAlbum = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    void albumPageFor(track.videoId, track.album, track.title).then((to) => navigate(to));
+  };
+
+  const openArtist = (e: React.MouseEvent, credit: ArtistRef) => {
+    e.stopPropagation();
+    void artistPageFor(track.videoId, credit).then((to) => navigate(to));
+  };
 
   return (
     <div
@@ -72,17 +83,61 @@ function HeroRecentCard({
         </button>
       </div>
 
-      {/* Track title & uppercase artist */}
+      {/* Track title (opens album) & uppercase artist links (open artist) */}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center pr-2 pb-3">
         <div className="flex min-w-0 items-start gap-1">
           <h3 className="line-clamp-2 text-[17px] leading-[21px] font-semibold tracking-[-0.01em] text-primary">
-            {track.title}
+            {albumTo ? (
+              <PrefetchLink
+                to={albumTo}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="hover:underline"
+              >
+                {track.title}
+              </PrefetchLink>
+            ) : (
+              <button
+                type="button"
+                onClick={openAlbum}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="cursor-pointer text-left hover:underline"
+              >
+                {track.title}
+              </button>
+            )}
           </h3>
           {track.explicit && <ExplicitBadge />}
         </div>
-        {artist && (
+        {track.artists.length > 0 && (
           <p className="truncate text-[12px] leading-[15px] font-medium tracking-[0.06em] uppercase text-secondary">
-            {artist}
+            {track.artists.map((credit, i) => {
+              const artistTo = artistHref(credit.id);
+              return (
+                <span key={`${credit.name}-${i}`}>
+                  {i > 0 && ', '}
+                  {artistTo ? (
+                    <PrefetchLink
+                      to={artistTo}
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="hover:underline"
+                    >
+                      {credit.name}
+                    </PrefetchLink>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => openArtist(e, credit)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="cursor-pointer uppercase hover:underline"
+                    >
+                      {credit.name}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
           </p>
         )}
       </div>
