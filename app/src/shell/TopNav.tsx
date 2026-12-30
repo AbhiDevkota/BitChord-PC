@@ -60,13 +60,13 @@ const LIBRARY_LINKS = [
 ];
 
 const pillLink =
-  'group inline-flex h-[34px] items-center gap-1.5 rounded-pill px-3.5 type-[500_13px/16px] text-secondary transition-[background-color,color] duration-150 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:text-primary aria-[current=page]:bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)] aria-[current=page]:text-primary';
+  'group relative inline-flex h-[36px] items-center gap-1.5 rounded-pill px-4 type-[500_13.5px/16px] tracking-[-0.005em] text-secondary transition-[background-color,color,box-shadow] duration-180 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:text-primary aria-[current=page]:bg-[color-mix(in_srgb,var(--systemPrimary)_16%,transparent)] aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2)]';
 
 const pillActive =
-  'bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)] text-primary';
+  'bg-[color-mix(in_srgb,var(--systemPrimary)_16%,transparent)] font-semibold text-primary shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2)]';
 
 const pillIcon =
-  'inline-grid size-[18px] flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,currentColor)] group-aria-[current=page]:[color:var(--artist-icon,var(--keyColor))]';
+  'inline-grid size-[17px] flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,currentColor)] opacity-85 group-hover:opacity-100 group-aria-[current=page]:opacity-100 group-aria-[current=page]:[color:var(--artist-icon,var(--keyColor))]';
 
 const noDrag = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
@@ -96,11 +96,11 @@ function LibraryMenuButton() {
         className={`${pillLink} ${isActive ? pillActive : ''}`}
       >
         <AllPlaylistsIcon
-          size={18}
-          className={isActive ? 'inline-grid size-[18px] flex-none place-items-center [color:var(--artist-icon,var(--keyColor))]' : pillIcon}
+          size={17}
+          className={isActive ? 'inline-grid size-[17px] flex-none place-items-center opacity-100 [color:var(--artist-icon,var(--keyColor))]' : pillIcon}
         />
         <span>Library</span>
-        <ChevronDown size={13} strokeWidth={2.2} className={`transition-transform duration-150 ${anchor ? 'rotate-180' : ''}`} />
+        <ChevronDown size={13} strokeWidth={2.2} className={`opacity-70 transition-transform duration-150 ${anchor ? 'rotate-180' : ''}`} />
       </button>
       {anchor && (
         <Menu
@@ -214,7 +214,7 @@ function SpotifyMenuButton() {
         className={`${pillLink} ${isActive ? pillActive : ''}`}
       >
         <span>Spotify</span>
-        <ChevronDown size={13} strokeWidth={2.2} className={`transition-transform duration-150 ${anchor ? 'rotate-180' : ''}`} />
+        <ChevronDown size={13} strokeWidth={2.2} className={`opacity-70 transition-transform duration-150 ${anchor ? 'rotate-180' : ''}`} />
       </button>
       {anchor && (
         <Menu
@@ -288,30 +288,37 @@ export function TopNav() {
   return (
     <header
       aria-label="Main"
-      className={`glass-material absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-center justify-between gap-4 border-b border-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] sm:flex ${
-        MAC_TRAFFIC_LIGHTS ? 'pl-[86px] pr-5' : HAS_WIN_CONTROLS ? 'pl-5 pr-[144px]' : 'px-5'
+      className={`pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-center justify-between gap-4 sm:flex ${
+        MAC_TRAFFIC_LIGHTS ? 'pl-[86px] pr-6' : HAS_WIN_CONTROLS ? 'pl-6 pr-[144px]' : 'px-6'
       }`}
-      style={config.desktop ? ({ WebkitAppRegion: 'drag' } as CSSProperties) : undefined}
     >
-      {/* Left: Brand mark */}
-      <div className="flex min-w-0 flex-1 items-center" style={noDrag}>
+      {/* Invisible frameless drag strip kept clear of the right-side Windows/Linux window controls. */}
+      {config.desktop && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-auto absolute inset-y-0 left-0 -z-1 ${HAS_WIN_CONTROLS ? 'right-[132px]' : 'right-0'}`}
+          style={{ WebkitAppRegion: 'drag' } as CSSProperties}
+        />
+      )}
+
+      {/* Left: BitChord logo mark only */}
+      <div className="pointer-events-auto flex min-w-0 flex-1 items-center" style={noDrag}>
         <PrefetchLink
           to="/home"
           state={{ restoreScroll: true }}
-          className="inline-flex items-center gap-2 rounded-[8px] px-1 py-1"
+          className="inline-grid size-10 place-items-center rounded-full opacity-95 transition-[opacity,transform] duration-150 hover:scale-105 hover:opacity-100"
           aria-label="BitChord, Home"
           onClick={(e) => onNavClick('/home', e)}
         >
-          <LogoMark size={21} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
-          <span className="type-[700_18px/22px] tracking-[-0.01em] max-md:hidden">BitChord</span>
+          <LogoMark size={26} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
         </PrefetchLink>
       </div>
 
-      {/* Center: Floating pill navigation */}
+      {/* Center: Floating TV-style glass navigation capsule */}
       <nav
         aria-label="Primary"
         style={noDrag}
-        className="flex flex-none items-center gap-0.5 rounded-pill border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,transparent)] p-[3px]"
+        className="pointer-events-auto glass-pill relative flex flex-none items-center gap-0.5 rounded-pill p-1 shadow-[0_8px_28px_rgb(0_0_0/0.26)]!"
       >
         <PrefetchNavLink
           to="/home"
@@ -319,7 +326,7 @@ export function TopNav() {
           className={pillLink}
           onClick={(e) => onNavClick('/home', e)}
         >
-          <HomeIcon size={18} className={pillIcon} />
+          <HomeIcon size={17} className={pillIcon} />
           <span>Home</span>
         </PrefetchNavLink>
         <PrefetchNavLink
@@ -328,7 +335,7 @@ export function TopNav() {
           className={pillLink}
           onClick={(e) => onNavClick('/new', e)}
         >
-          <NewIcon size={18} className={pillIcon} />
+          <NewIcon size={17} className={pillIcon} />
           <span>New</span>
         </PrefetchNavLink>
         <LibraryMenuButton />
@@ -345,61 +352,66 @@ export function TopNav() {
             }
           }}
         >
-          <SearchIcon size={18} className={pillIcon} />
+          <SearchIcon size={17} className={pillIcon} />
           <span className="max-md:hidden">Search</span>
         </PrefetchNavLink>
       </nav>
 
-      {/* Right: Updates, Extension, Account, Settings */}
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5" style={noDrag}>
-        {config.desktop && softwareUpdate?.available && (
-          <button
-            type="button"
-            onClick={openUpdateDialog}
-            title={`BitChord ${softwareUpdate.available.version} is available`}
-            className="inline-flex h-8 flex-none items-center gap-1.5 rounded-pill bg-key/90 px-3 type-callout-emphasized text-white transition-[filter] duration-150 hover:brightness-110"
-          >
-            <CircleArrowDown size={15} />
-            <span className="max-lg:hidden">
-              {softwareUpdate.download.state === 'ready'
-                ? 'Install'
-                : softwareUpdate.download.state === 'downloading'
-                  ? 'Updating…'
-                  : softwareUpdate.available.version}
-            </span>
-          </button>
-        )}
-
-        {!config.desktop && (
-          <PrefetchNavLink
-            to="/extension"
-            aria-label="BitChord Extension"
-            title={update.state === 'available' ? `Update available (${update.latest.version})` : 'BitChord Extension'}
-            className="relative grid size-8 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
-          >
-            <MdOutlineExtension size={18} />
-            {update.state === 'available' && (
-              <span className="absolute top-1 right-1 size-2 rounded-full bg-key" aria-hidden="true" />
-            )}
-          </PrefetchNavLink>
-        )}
-
-        <AccountButton compact />
-
-        <PrefetchNavLink
-          to="/settings"
-          className="grid size-8 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
-          aria-label={inSettings ? 'Close Settings' : 'Settings'}
-          title={inSettings ? 'Back to previous page' : 'Settings'}
-          onClick={(e) => {
-            if (inSettings) {
-              e.preventDefault();
-              navigate(getLastNonSettingsHref(), { state: { restoreScroll: true } });
-            }
-          }}
+      {/* Right: Floating glass capsule for Updates, Extension, Account, Settings */}
+      <div className="flex min-w-0 flex-1 items-center justify-end">
+        <div
+          style={noDrag}
+          className="pointer-events-auto glass-pill relative flex flex-none items-center gap-1 rounded-pill p-1 shadow-[0_8px_28px_rgb(0_0_0/0.26)]!"
         >
-          <Settings size={17} strokeWidth={1.9} className="transition-colors duration-200 [color:var(--artist-icon,currentColor)]" />
-        </PrefetchNavLink>
+          {config.desktop && softwareUpdate?.available && (
+            <button
+              type="button"
+              onClick={openUpdateDialog}
+              title={`BitChord ${softwareUpdate.available.version} is available`}
+              className="inline-flex h-8 flex-none items-center gap-1.5 rounded-pill bg-key/90 px-3 type-callout-emphasized text-white transition-[filter] duration-150 hover:brightness-110"
+            >
+              <CircleArrowDown size={15} />
+              <span className="max-lg:hidden">
+                {softwareUpdate.download.state === 'ready'
+                  ? 'Install'
+                  : softwareUpdate.download.state === 'downloading'
+                    ? 'Updating…'
+                    : softwareUpdate.available.version}
+              </span>
+            </button>
+          )}
+
+          {!config.desktop && (
+            <PrefetchNavLink
+              to="/extension"
+              aria-label="BitChord Extension"
+              title={update.state === 'available' ? `Update available (${update.latest.version})` : 'BitChord Extension'}
+              className="relative grid size-8 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
+            >
+              <MdOutlineExtension size={18} />
+              {update.state === 'available' && (
+                <span className="absolute top-1 right-1 size-2 rounded-full bg-key" aria-hidden="true" />
+              )}
+            </PrefetchNavLink>
+          )}
+
+          <AccountButton compact />
+
+          <PrefetchNavLink
+            to="/settings"
+            className="grid size-8 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
+            aria-label={inSettings ? 'Close Settings' : 'Settings'}
+            title={inSettings ? 'Back to previous page' : 'Settings'}
+            onClick={(e) => {
+              if (inSettings) {
+                e.preventDefault();
+                navigate(getLastNonSettingsHref(), { state: { restoreScroll: true } });
+              }
+            }}
+          >
+            <Settings size={17} strokeWidth={1.9} className="transition-colors duration-200 [color:var(--artist-icon,currentColor)]" />
+          </PrefetchNavLink>
+        </div>
       </div>
     </header>
   );

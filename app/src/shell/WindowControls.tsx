@@ -46,7 +46,7 @@ export function WindowControls() {
 
   return (
     <div
-      className={`fixed top-0 right-0 z-(--z-web-chrome) flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center' : ''}`}
+      className={`fixed top-0 right-0 z-[calc(var(--z-web-chrome)+2)] flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center' : ''}`}
       data-tint={pageTint ? (pageTint.dark ? 'dark' : 'light') : undefined}
       style={
         {
