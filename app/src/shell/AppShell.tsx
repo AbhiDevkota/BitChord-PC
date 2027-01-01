@@ -5,8 +5,9 @@ import { startConnect } from '@/connect/session';
 import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
+import { LogoMark } from '@/components/icons/LogoMark';
 import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
@@ -28,7 +29,7 @@ import { SongInfoDialog } from './SongInfoDialog';
 import { SoftwareUpdateHost } from './UpdateDialog';
 import { Toaster } from '@/components/Toaster';
 import { FullScreenPlayer } from './fullScreenLoader';
-import { useRouteMemoryAndScroll } from './navigationMemory';
+import { scrollPageToTop, useRouteMemoryAndScroll } from './navigationMemory';
 
 const mobile = isMobileBrowser();
 
@@ -47,6 +48,7 @@ function FullScreenHost() {
   );
 }
 export function AppShell() {
+  const location = useLocation();
   const navigate = useNavigate();
   useKeyboardShortcuts();
   useDiscordPresence();
@@ -182,7 +184,25 @@ export function AppShell() {
             id="scrollable-page"
             className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0 ${bigMode ? 'big-scroll-mask sm:pt-(--top-nav-height)' : ''}`}
           >
-            <div ref={contentRef} className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
+            <div ref={contentRef} className="relative min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
+              {bigMode && (
+                <div className="absolute top-[calc(52px-var(--top-nav-height))] left-(--body-gutter) z-10 hidden h-[50px] items-center sm:flex">
+                  <PrefetchLink
+                    to="/home"
+                    state={{ restoreScroll: true }}
+                    className="-ml-2.5 inline-flex h-11 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
+                    aria-label="BitChord, Home"
+                    onClick={(e) => {
+                      if (location.pathname === '/home') {
+                        e.preventDefault();
+                        scrollPageToTop();
+                      }
+                    }}
+                  >
+                    <LogoMark size={48} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
+                  </PrefetchLink>
+                </div>
+              )}
               <Outlet />
             </div>
           </main>

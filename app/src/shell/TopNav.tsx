@@ -2,8 +2,7 @@ import { ChevronDown, ListMusic } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
-import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
-import { LogoMark } from '@/components/icons/LogoMark';
+import { PrefetchNavLink } from '@/components/PrefetchLink';
 import {
   AlbumsIcon,
   AllPlaylistsIcon,
@@ -376,22 +375,6 @@ export function TopNav() {
           style={{ WebkitAppRegion: 'drag' } as CSSProperties}
         />
       )}
-
-      {/* Left: Pure BitChord logo mark aligned flush with the page gutter on the pills' midline */}
-      <div
-        className="pointer-events-auto absolute top-[52px] left-(--body-gutter) flex h-[50px] items-center"
-        style={noDrag}
-      >
-        <PrefetchLink
-          to="/home"
-          state={{ restoreScroll: true }}
-          className="-ml-2.5 inline-flex h-11 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color,box-shadow] duration-200 hover:scale-[1.04] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.16)] active:scale-95"
-          aria-label="BitChord, Home"
-          onClick={(e) => onNavClick('/home', e)}
-        >
-          <LogoMark size={48} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
-        </PrefetchLink>
-      </div>
 
       {/* Center floating glass pill: Primary Nav */}
       <nav aria-label="Primary" style={noDrag} className={`${capsuleStyle} h-[50px] max-w-full gap-0.5 px-1.5`}>
