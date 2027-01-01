@@ -163,6 +163,7 @@
 @media (min-width: 484px) {
   :root[data-big-mode='1'] {
     --web-navigation-width: 0px;
+    --top-nav-height: 76px;
     --player-bottom-offset: 24px;
   }
 }

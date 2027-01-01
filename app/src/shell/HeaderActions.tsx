@@ -191,19 +191,14 @@ function HeaderDownloadButton() {
   );
 }
 
-/**
- * Big Mode right-side header pill matching Android's ArtworkPageActions:
- * a single liquid-glass capsule anchored on the right edge. It stays a true
- * circle around the account avatar when quiet, and expands left to hold active
- * download progress, desktop app updates, or the web extension button.
- */
-export function HeaderActions() {
+/** Action items rendered inside the shared glass capsule (download ring, update pill, extension dot, avatar). */
+export function HeaderActionItems() {
   const update = useExtensionUpdate();
   const softwareUpdate = useSoftwareUpdate();
   const hasUpdateButton = config.desktop && Boolean(softwareUpdate?.available);
 
   return (
-    <div className="glass-pill relative flex h-11 flex-none items-center gap-1 rounded-pill p-1.5 shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_8px_28px_rgb(0_0_0/0.22)]! transition-[background-color,box-shadow,transform] duration-200">
+    <>
       <HeaderDownloadButton />
 
       {hasUpdateButton && softwareUpdate?.available && (
@@ -240,6 +235,23 @@ export function HeaderActions() {
       )}
 
       <AccountButton avatarOnly />
+    </>
+  );
+}
+
+/**
+ * Standalone liquid-glass pill wrapping HeaderActionItems.
+ */
+export function HeaderActions({ scrolled = false }: { scrolled?: boolean } = {}) {
+  return (
+    <div
+      className={`glass-pill relative flex h-11 flex-none items-center gap-1 rounded-pill p-1.5 transition-[background-color,box-shadow,transform] duration-250 ${
+        scrolled
+          ? 'bg-[color-mix(in_srgb,var(--glassMaterialBackground)_92%,var(--pageBG))]! shadow-[inset_0_0.5px_0_rgb(255_255_255/0.26),0_14px_38px_rgb(0_0_0/0.34)]!'
+          : 'shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_8px_28px_rgb(0_0_0/0.22)]!'
+      }`}
+    >
+      <HeaderActionItems />
     </div>
   );
 }

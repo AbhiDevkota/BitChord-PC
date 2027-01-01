@@ -28,10 +28,10 @@ import { useSpotifyPlaylists } from '@/data/spotify/queries';
 import { desktop } from '@/desktop';
 import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
 import { usePlayer } from '@/state/player';
-import { getLastSearchHref, scrollPageToTop } from './navigationMemory';
+import { HeaderActions } from './HeaderActions';
+import { getLastSearchHref, isSettingsPath, scrollPageToTop } from './navigationMemory';
 
 const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
-const HAS_WIN_CONTROLS = Boolean(desktop?.windowControls) && !MAC_TRAFFIC_LIGHTS;
 
 const LIBRARY_ICONS: Record<Exclude<LibrarySection, 'playlists'>, (props: NavIconProps) => React.ReactNode> = {
   recent: RecentlyAddedIcon,
@@ -289,9 +289,10 @@ function SpotifyMenuButton({
 export function TopNav() {
   const location = useLocation();
   const spotifySignedIn = useSpotifySignedIn();
+  const inSettings = isSettingsPath(location.pathname);
 
   const activeKey = activeNavKeyFor(location.pathname);
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const itemRefs = useRef<Partial<Record<Exclude<ActiveNavKey, null>, HTMLElement | null>>>({});
   const indicatorReadyRef = useRef(false);
@@ -362,89 +363,102 @@ export function TopNav() {
       : 'shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_8px_28px_rgb(0_0_0/0.22)]!'
   }`;
 
+  const dockDivider = (
+    <span
+      aria-hidden="true"
+      className="mx-1 h-5 w-px flex-none bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)]"
+    />
+  );
+
   return (
     <header
       aria-label="Main"
-      className={`pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-center justify-between gap-4 sm:flex ${
-        MAC_TRAFFIC_LIGHTS ? 'pl-[86px] pr-6' : HAS_WIN_CONTROLS ? 'pl-6 pr-[144px]' : 'px-6'
-      }`}
+      className="pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-center justify-center px-6 sm:flex"
     >
-      {/* Invisible frameless drag strip kept clear of the right-side Windows/Linux window controls. */}
+      {/* Invisible frameless drag strip kept clear of the left-side traffic-light controls. */}
       {config.desktop && (
         <div
           aria-hidden="true"
-          className={`pointer-events-auto absolute inset-y-0 left-0 -z-1 ${HAS_WIN_CONTROLS ? 'right-[140px]' : 'right-0'}`}
+          className={`pointer-events-auto absolute inset-y-0 right-0 -z-1 ${desktop?.windowControls || MAC_TRAFFIC_LIGHTS ? 'left-[84px]' : 'left-0'}`}
           style={{ WebkitAppRegion: 'drag' } as CSSProperties}
         />
       )}
 
-      {/* Left: Pure BitChord logo mark with soft hover glass halo */}
-      <div className="pointer-events-auto flex min-w-0 flex-1 items-center" style={noDrag}>
+      {/* Center unified floating glass pill: Logo | Primary Nav */}
+      <nav aria-label="Primary" style={noDrag} className={`${capsuleStyle} h-11 max-w-full gap-0.5 px-1.5`}>
         <PrefetchLink
           to="/home"
           state={{ restoreScroll: true }}
-          className="inline-grid size-10 place-items-center rounded-full opacity-95 transition-[opacity,transform,background-color,box-shadow] duration-200 hover:scale-105 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.16)] active:scale-95"
+          className="inline-flex h-9 flex-none items-center justify-center rounded-pill px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
           aria-label="BitChord, Home"
           onClick={(e) => onNavClick('/home', e)}
         >
           <LogoMark size={26} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
         </PrefetchLink>
-      </div>
 
-      {/* Center: Floating TV-style glass navigation capsule with spring-sliding active pill */}
-      <nav ref={navRef} aria-label="Primary" style={noDrag} className={`${capsuleStyle} gap-0.5`}>
-        <span
-          ref={indicatorRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-pill bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)] opacity-0 shadow-[inset_0_0.5px_0_rgb(255_255_255/0.24),0_2px_10px_rgb(0_0_0/0.16)] will-change-[transform,width]"
-        />
-        <PrefetchNavLink
-          ref={registerRef('home')}
-          to="/home"
-          state={{ restoreScroll: true }}
-          data-active={activeKey === 'home'}
-          className={pillLink}
-          onClick={(e) => onNavClick('/home', e)}
-        >
-          <HomeIcon size={17} className={pillIcon} />
-          <span>Home</span>
-        </PrefetchNavLink>
-        <PrefetchNavLink
-          ref={registerRef('new')}
-          to="/new"
-          state={{ restoreScroll: true }}
-          data-active={activeKey === 'new'}
-          className={pillLink}
-          onClick={(e) => onNavClick('/new', e)}
-        >
-          <NewIcon size={17} className={pillIcon} />
-          <span>New</span>
-        </PrefetchNavLink>
-        <LibraryMenuButton active={activeKey === 'library'} registerRef={registerRef('library')} />
-        {spotifySignedIn && (
-          <SpotifyMenuButton active={activeKey === 'spotify'} registerRef={registerRef('spotify')} />
-        )}
-        <PrefetchNavLink
-          ref={registerRef('search')}
-          to={searchTarget}
-          state={{ restoreScroll: true }}
-          data-active={activeKey === 'search'}
-          className={pillLink}
-          onClick={(e) => {
-            if (sameSearch) {
-              e.preventDefault();
-              scrollPageToTop();
-              document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus();
-            }
-          }}
-        >
-          <SearchIcon size={17} className={pillIcon} />
-          <span className="max-md:hidden">Search</span>
-        </PrefetchNavLink>
+        {dockDivider}
+
+        <div ref={navRef} className="relative flex h-9 items-center gap-0.5">
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 z-0 rounded-pill bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)] opacity-0 shadow-[inset_0_0.5px_0_rgb(255_255_255/0.24),0_2px_10px_rgb(0_0_0/0.16)] will-change-[transform,width]"
+          />
+          <PrefetchNavLink
+            ref={registerRef('home')}
+            to="/home"
+            state={{ restoreScroll: true }}
+            data-active={activeKey === 'home'}
+            className={pillLink}
+            onClick={(e) => onNavClick('/home', e)}
+          >
+            <HomeIcon size={17} className={pillIcon} />
+            <span>Home</span>
+          </PrefetchNavLink>
+          <PrefetchNavLink
+            ref={registerRef('new')}
+            to="/new"
+            state={{ restoreScroll: true }}
+            data-active={activeKey === 'new'}
+            className={pillLink}
+            onClick={(e) => onNavClick('/new', e)}
+          >
+            <NewIcon size={17} className={pillIcon} />
+            <span>New</span>
+          </PrefetchNavLink>
+          <LibraryMenuButton active={activeKey === 'library'} registerRef={registerRef('library')} />
+          {spotifySignedIn && (
+            <SpotifyMenuButton active={activeKey === 'spotify'} registerRef={registerRef('spotify')} />
+          )}
+          <PrefetchNavLink
+            ref={registerRef('search')}
+            to={searchTarget}
+            state={{ restoreScroll: true }}
+            data-active={activeKey === 'search'}
+            className={pillLink}
+            onClick={(e) => {
+              if (sameSearch) {
+                e.preventDefault();
+                scrollPageToTop();
+                document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus();
+              }
+            }}
+          >
+            <SearchIcon size={17} className={pillIcon} />
+            <span className="max-md:hidden">Search</span>
+          </PrefetchNavLink>
+        </div>
       </nav>
 
-      {/* Right: Keep flex-1 spacer so the center nav pill stays dead-center; actions live beside the page header. */}
-      <div className="min-w-0 flex-1" aria-hidden="true" />
+      {/* Right: Separate Android-style ArtworkPageActions glass pill (downloads/updates + avatar). */}
+      {!inSettings && (
+        <div
+          className="pointer-events-auto absolute top-1/2 right-(--body-gutter) flex -translate-y-1/2 items-center"
+          style={noDrag}
+        >
+          <HeaderActions scrolled={scrolled} />
+        </div>
+      )}
     </header>
   );
 }

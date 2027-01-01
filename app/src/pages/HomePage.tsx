@@ -53,7 +53,7 @@ export default function HomePage() {
   if (missing) {
     return (
       <>
-        <PageHeader title="Home" />
+        <PageHeader title="Home" hideOnBigMode />
         <NeedsExtension />
       </>
     );
@@ -62,7 +62,7 @@ export default function HomePage() {
   if (home.isError && !home.data) {
     return (
       <>
-        <PageHeader title="Home" />
+        <PageHeader title="Home" hideOnBigMode />
         <LoadError error={home.error} onRetry={() => void home.refetch()} />
       </>
     );
@@ -75,15 +75,17 @@ export default function HomePage() {
     .filter((shelf) => !(recent.length > 0 && shelf.title.trim().toLowerCase() === RECENT_TITLE.toLowerCase()));
   return (
     <>
-      <PageHeader title="Home" />
-      {bigMode ? (
-        (recent.length > 0 || hasNowPlaying) && (
-          <BigRecentlyPlayed title={RECENT_TITLE} to="/library/recent" recent={recent} source={RECENT_SOURCE} />
-        )
-      ) : (
-        recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />
-      )}
-      <Shelves shelves={shelves} />
+      <PageHeader title="Home" hideOnBigMode />
+      <div className={bigMode ? 'sm:-mt-3' : undefined}>
+        {bigMode ? (
+          (recent.length > 0 || hasNowPlaying) && (
+            <BigRecentlyPlayed title={RECENT_TITLE} to="/library/recent" recent={recent} source={RECENT_SOURCE} />
+          )
+        ) : (
+          recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />
+        )}
+        <Shelves shelves={shelves} />
+      </div>
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}
       {home.isFetchNextPageError && <LoadMoreError onRetry={() => void home.fetchNextPage()} />}
