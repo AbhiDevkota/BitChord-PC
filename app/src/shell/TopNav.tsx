@@ -12,7 +12,6 @@ import {
   MadeForYouIcon,
   NewIcon,
   RecentlyAddedIcon,
-  SearchIcon,
   SongsIcon,
   type NavIconProps,
 } from '@/components/icons/NavIcons';
@@ -28,7 +27,8 @@ import { desktop } from '@/desktop';
 import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
 import { usePlayer } from '@/state/player';
 import { HeaderActions } from './HeaderActions';
-import { getLastSearchHref, isSettingsPath, scrollPageToTop } from './navigationMemory';
+import { TopNavSearch } from './TopNavSearch';
+import { isSettingsPath, scrollPageToTop } from './navigationMemory';
 
 const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
 
@@ -467,7 +467,7 @@ export function TopNav() {
     // Ignore tiny width shifts from active font-weight so the spring slide is never interrupted.
     const observer = new ResizeObserver(() => {
       const nextW = nav.getBoundingClientRect().width;
-      if (Math.abs(nextW - lastNavWidthRef.current) > 8) {
+      if (Math.abs(nextW - lastNavWidthRef.current) > 1) {
         moveToKey(activeKey, false);
       }
     });
@@ -485,9 +485,6 @@ export function TopNav() {
     scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => scroller.removeEventListener('scroll', onScroll);
   }, []);
-
-  const searchTarget = location.pathname !== '/search' ? getLastSearchHref() : '/search';
-  const sameSearch = `${location.pathname}${location.search}` === searchTarget;
 
   const onNavClick = (to: string, e: MouseEvent<HTMLAnchorElement>) => {
     if (location.pathname === to) {
@@ -562,29 +559,14 @@ export function TopNav() {
             <NewIcon size={20} className={pillIcon} />
             <span>New</span>
           </PrefetchNavLink>
-          <PrefetchNavLink
-            ref={registerRef('search')}
-            to={searchTarget}
-            state={{ restoreScroll: true }}
-            data-active={activeKey === 'search'}
-            className={pillLink}
-            onPointerDown={onTabPress('search', searchTarget)}
-            onClick={(e) => {
-              if (pointerNavigatedRef.current === 'search') {
-                pointerNavigatedRef.current = null;
-                e.preventDefault();
-                return;
-              }
-              if (sameSearch) {
-                e.preventDefault();
-                scrollPageToTop();
-                document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus();
-              }
+          <TopNavSearch
+            active={activeKey === 'search'}
+            registerRef={registerRef('search')}
+            onNavigateStart={() => {
+              optimisticKeyRef.current = 'search';
+              moveToKey('search', true);
             }}
-          >
-            <SearchIcon size={20} className={pillIcon} />
-            <span className="max-md:hidden">Search</span>
-          </PrefetchNavLink>
+          />
           <LibraryMenuButton
             active={activeKey === 'library'}
             registerRef={registerRef('library')}
