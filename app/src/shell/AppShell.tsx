@@ -174,7 +174,7 @@ export function AppShell() {
                   <PrefetchLink
                     to="/home"
                     state={{ restoreScroll: true }}
-                    className="-ml-2.5 inline-flex h-12 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
+                    className="inline-flex items-center justify-center opacity-95 transition-[opacity,transform] duration-200 hover:opacity-100 active:scale-95"
                     aria-label="BitChord, Home"
                     onClick={(e) => {
                       if (location.pathname === '/home') {
