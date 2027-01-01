@@ -287,6 +287,7 @@ function SpotifyMenuButton({
  */
 export function TopNav() {
   const location = useLocation();
+  const navigate = useNavigate();
   const spotifySignedIn = useSpotifySignedIn();
   const inSettings = isSettingsPath(location.pathname);
 
@@ -298,7 +299,8 @@ export function TopNav() {
   const lastNavWidthRef = useRef<number>(0);
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const targetPosRef = useRef<{ left: number; width: number } | null>(null);
-  const [glassLens, setGlassLens] = useState(false);
+  const optimisticKeyRef = useRef<ActiveNavKey>(null);
+  const revertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const registerRef = useCallback(
     (key: Exclude<ActiveNavKey, null>) => (el: HTMLElement | null) => {
@@ -310,10 +312,11 @@ export function TopNav() {
   useEffect(() => {
     return () => {
       if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
+      if (revertTimerRef.current) clearTimeout(revertTimerRef.current);
     };
   }, []);
 
-  // Apply resting pill vs. overhanging refractive liquid-glass lens (matching LiquidSwitch).
+  // Apply resting pill vs. overhanging refractive liquid-glass lens (matching LiquidSwitch, zero re-renders).
   const applyIndicator = useCallback((animate: boolean, lens: boolean) => {
     const indicator = indicatorRef.current;
     const pos = targetPosRef.current;
@@ -327,9 +330,10 @@ export function TopNav() {
     const left = pos.left - expandW / 2;
     const top = (restH - h) / 2;
 
+    // Fast-launch spring curve (no dead lead-in) so the pill moves on frame 1 like LiquidSwitch.
     indicator.style.transition =
       animate && !reducedMotion
-        ? 'transform 0.34s var(--spring-hero), width 0.28s var(--spring-hero), height 0.28s var(--spring-hero), top 0.28s var(--spring-hero), background-color 0.2s ease-out, box-shadow 0.2s ease-out, opacity 0.16s ease-out'
+        ? 'transform 0.3s cubic-bezier(0.2, 1.0, 0.3, 1), width 0.26s cubic-bezier(0.2, 1.0, 0.3, 1), height 0.26s cubic-bezier(0.2, 1.0, 0.3, 1), top 0.26s cubic-bezier(0.2, 1.0, 0.3, 1), background-color 0.18s ease-out, box-shadow 0.18s ease-out, opacity 0.14s ease-out'
         : 'none';
     indicator.style.width = `${w}px`;
     indicator.style.height = `${h}px`;
@@ -345,17 +349,11 @@ export function TopNav() {
       : 'inset 0 0.5px 0 rgb(255 255 255 / 0.3), 0 2px 12px rgb(0 0 0 / 0.2)';
   }, []);
 
-  // Re-apply whenever the LiquidSwitch glass lens pulses on/off.
-  useLayoutEffect(() => {
-    if (targetPosRef.current) applyIndicator(true, glassLens);
-  }, [glassLens, applyIndicator]);
-
-  // Snap measure on route changes and fire the LiquidSwitch glass-lens pulse.
-  useLayoutEffect(() => {
-    const measureAndSync = (animate: boolean) => {
+  const moveToKey = useCallback(
+    (key: ActiveNavKey, animate: boolean) => {
       const nav = navRef.current;
       const indicator = indicatorRef.current;
-      const target = activeKey ? itemRefs.current[activeKey] : null;
+      const target = key ? itemRefs.current[key] : null;
       if (!nav || !indicator) return;
       if (!target) {
         targetPosRef.current = null;
@@ -374,15 +372,48 @@ export function TopNav() {
       const moved = Boolean(prev && Math.abs(prev.left - targetPosRef.current.left) > 2);
       if (animate && moved) {
         if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current);
-        setGlassLens(true);
         applyIndicator(true, true);
-        pulseTimerRef.current = setTimeout(() => setGlassLens(false), 260);
+        pulseTimerRef.current = setTimeout(() => applyIndicator(true, false), 220);
       } else {
         applyIndicator(animate, false);
       }
-    };
+    },
+    [applyIndicator],
+  );
 
-    measureAndSync(indicatorReadyRef.current);
+  const pointerNavigatedRef = useRef<Exclude<ActiveNavKey, null> | null>(null);
+
+  // Fire both the pill slide/glass-lens pulse and route navigation immediately on press (0ms latency).
+  const onTabPress = useCallback(
+    (key: Exclude<ActiveNavKey, null>, to: string) => (e: React.PointerEvent<HTMLAnchorElement>) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || key === activeKey) return;
+      optimisticKeyRef.current = key;
+      pointerNavigatedRef.current = key;
+      moveToKey(key, true);
+      if (revertTimerRef.current) clearTimeout(revertTimerRef.current);
+      revertTimerRef.current = setTimeout(() => {
+        if (optimisticKeyRef.current === key) {
+          optimisticKeyRef.current = null;
+          moveToKey(activeKey, true);
+        }
+      }, 450);
+      navigate(to, { state: { restoreScroll: true } });
+    },
+    [activeKey, moveToKey, navigate],
+  );
+
+  // Sync on route changes (skips redundant re-trigger when already jumped on pointerdown).
+  useLayoutEffect(() => {
+    if (revertTimerRef.current) {
+      clearTimeout(revertTimerRef.current);
+      revertTimerRef.current = null;
+    }
+    if (optimisticKeyRef.current && optimisticKeyRef.current === activeKey) {
+      optimisticKeyRef.current = null;
+      return;
+    }
+    optimisticKeyRef.current = null;
+    moveToKey(activeKey, indicatorReadyRef.current);
     indicatorReadyRef.current = true;
 
     const nav = navRef.current;
@@ -391,12 +422,12 @@ export function TopNav() {
     const observer = new ResizeObserver(() => {
       const nextW = nav.getBoundingClientRect().width;
       if (Math.abs(nextW - lastNavWidthRef.current) > 8) {
-        measureAndSync(false);
+        moveToKey(activeKey, false);
       }
     });
     observer.observe(nav);
     return () => observer.disconnect();
-  }, [activeKey, location.pathname, spotifySignedIn, applyIndicator]);
+  }, [activeKey, location.pathname, spotifySignedIn, moveToKey]);
 
   // Deepen the floating capsules slightly once the page scrolls underneath them.
   const [scrolled, setScrolled] = useState(false);
@@ -453,7 +484,15 @@ export function TopNav() {
             state={{ restoreScroll: true }}
             data-active={activeKey === 'home'}
             className={pillLink}
-            onClick={(e) => onNavClick('/home', e)}
+            onPointerDown={onTabPress('home', '/home')}
+            onClick={(e) => {
+              if (pointerNavigatedRef.current === 'home') {
+                pointerNavigatedRef.current = null;
+                e.preventDefault();
+                return;
+              }
+              onNavClick('/home', e);
+            }}
           >
             <HomeIcon size={20} className={pillIcon} />
             <span>Home</span>
@@ -464,7 +503,15 @@ export function TopNav() {
             state={{ restoreScroll: true }}
             data-active={activeKey === 'new'}
             className={pillLink}
-            onClick={(e) => onNavClick('/new', e)}
+            onPointerDown={onTabPress('new', '/new')}
+            onClick={(e) => {
+              if (pointerNavigatedRef.current === 'new') {
+                pointerNavigatedRef.current = null;
+                e.preventDefault();
+                return;
+              }
+              onNavClick('/new', e);
+            }}
           >
             <NewIcon size={20} className={pillIcon} />
             <span>New</span>
@@ -475,7 +522,13 @@ export function TopNav() {
             state={{ restoreScroll: true }}
             data-active={activeKey === 'search'}
             className={pillLink}
+            onPointerDown={onTabPress('search', searchTarget)}
             onClick={(e) => {
+              if (pointerNavigatedRef.current === 'search') {
+                pointerNavigatedRef.current = null;
+                e.preventDefault();
+                return;
+              }
               if (sameSearch) {
                 e.preventDefault();
                 scrollPageToTop();
