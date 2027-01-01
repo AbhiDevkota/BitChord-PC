@@ -57,11 +57,18 @@ export function TopNavSearch({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [rect, setRect] = useState<{ left: number; top: number; width: number } | null>(null);
 
-  // Sync the inline field when landing on /search?q=...
+  // Sync the inline field on /search?q=..., and collapse it when switching to another tab.
   useEffect(() => {
     if (location.pathname === '/search') {
       const q = new URLSearchParams(location.search).get('q') ?? '';
       if (q) setValue(q);
+    } else {
+      if (collapseTimer.current) clearTimeout(collapseTimer.current);
+      setValue('');
+      setFocused(false);
+      setHovered(false);
+      setActiveIndex(-1);
+      inputRef.current?.blur();
     }
   }, [location.pathname, location.search]);
 
@@ -168,7 +175,11 @@ export function TopNavSearch({
         onMouseLeave={handleMouseLeave}
         onClick={() => inputRef.current?.focus()}
         className={`group relative z-1 inline-flex h-10 flex-none items-center overflow-hidden rounded-pill text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)] ${
-          expanded ? 'h-9! self-center bg-quinary px-3 shadow-[inset_0_0_0_0.75px_var(--systemQuaternary)] [backdrop-filter:blur(16px)]' : 'px-[17px]'
+          expanded
+            ? active
+              ? 'px-3'
+              : 'h-9! self-center bg-quinary px-3 shadow-[inset_0_0_0_0.75px_var(--systemQuaternary)] [backdrop-filter:blur(16px)]'
+            : 'px-[13px]'
         }`}
       >
         <SearchIcon

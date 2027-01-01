@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ListMusic } from 'lucide-react';
+import { Check, ChevronDown, Compass, ListMusic } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
@@ -49,21 +49,23 @@ const LIBRARY_LINKS = [
   { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon },
 ];
 
-type ActiveNavKey = 'home' | 'new' | 'library' | 'spotify' | 'search' | null;
+type ActiveNavKey = 'home' | 'new' | 'explore' | 'library' | 'spotify' | 'search' | null;
 
-function activeNavKeyFor(pathname: string): ActiveNavKey {
+function activeNavKeyFor(pathname: string, search: string): ActiveNavKey {
   if (pathname === '/' || pathname.startsWith('/home')) return 'home';
   if (pathname.startsWith('/new')) return 'new';
   if (pathname.startsWith('/library') || pathname.startsWith('/downloads') || pathname.startsWith('/playlist/')) {
     return 'library';
   }
   if (pathname.startsWith('/spotify')) return 'spotify';
-  if (pathname.startsWith('/search')) return 'search';
+  if (pathname.startsWith('/search')) {
+    return new URLSearchParams(search).get('q') ? 'search' : 'explore';
+  }
   return null;
 }
 
 const pillLink =
-  'group relative z-1 inline-flex h-10 items-center gap-2 rounded-pill px-[19px] type-[500_16px/20px] tracking-[-0.008em] text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]';
+  'group relative z-1 inline-flex h-10 items-center gap-1.5 rounded-pill px-[14px] type-[500_16px/20px] tracking-[-0.008em] text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]';
 
 const pillIcon =
   'inline-grid size-5 flex-none place-items-center opacity-80 transition-[opacity,color] duration-250 [color:var(--artist-icon,currentColor)] group-hover:opacity-100 group-data-[active=true]:opacity-90';
@@ -104,14 +106,14 @@ function LibraryMenuButton({
         }}
         style={noDrag}
         data-active={active}
-        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[19px] pr-2.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
+        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[14px] pr-1.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
       >
         <PrefetchNavLink
           to={target}
           state={{ restoreScroll: true }}
           onPointerDown={onPressNav(target)}
           onClick={(e) => onClickNav(target, e)}
-          className="inline-flex h-full items-center gap-2 type-[500_16px/20px] tracking-[-0.008em] text-inherit group-data-[active=true]:font-semibold"
+          className="inline-flex h-full items-center gap-1.5 type-[500_16px/20px] tracking-[-0.008em] text-inherit group-data-[active=true]:font-semibold"
         >
           <AllPlaylistsIcon size={20} className={pillIcon} />
           <span>Library</span>
@@ -250,7 +252,7 @@ function SpotifyMenuButton({
         }}
         style={noDrag}
         data-active={active}
-        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[19px] pr-2.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
+        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[14px] pr-1.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
       >
         <PrefetchNavLink
           to="/spotify"
@@ -337,7 +339,7 @@ export function TopNav() {
   const spotifySignedIn = useSpotifySignedIn();
   const inSettings = isSettingsPath(location.pathname);
 
-  const activeKey = activeNavKeyFor(location.pathname);
+  const activeKey = activeNavKeyFor(location.pathname, location.search);
   const navRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const itemRefs = useRef<Partial<Record<Exclude<ActiveNavKey, null>, HTMLElement | null>>>({});
@@ -515,7 +517,7 @@ export function TopNav() {
 
       {/* Center floating glass pill: Primary Nav */}
       <nav aria-label="Primary" style={noDrag} className={`${capsuleStyle} h-[50px] max-w-full gap-0.5 px-1.5`}>
-        <div ref={navRef} className="relative flex h-10 select-none items-center gap-1">
+        <div ref={navRef} className="relative flex h-10 select-none items-center gap-0.5">
           <span
             ref={indicatorRef}
             aria-hidden="true"
@@ -567,6 +569,28 @@ export function TopNav() {
               moveToKey('search', true);
             }}
           />
+          <PrefetchNavLink
+            ref={registerRef('explore')}
+            to="/search"
+            state={{ restoreScroll: true }}
+            data-active={activeKey === 'explore'}
+            className={pillLink}
+            onPointerDown={onTabPress('explore', '/search')}
+            onClick={(e) => {
+              if (pointerNavigatedRef.current === 'explore') {
+                pointerNavigatedRef.current = null;
+                e.preventDefault();
+                return;
+              }
+              if (location.pathname === '/search' && !location.search) {
+                e.preventDefault();
+                scrollPageToTop();
+              }
+            }}
+          >
+            <Compass size={20} strokeWidth={1.7} className={pillIcon} />
+            <span>Explore</span>
+          </PrefetchNavLink>
           <LibraryMenuButton
             active={activeKey === 'library'}
             registerRef={registerRef('library')}

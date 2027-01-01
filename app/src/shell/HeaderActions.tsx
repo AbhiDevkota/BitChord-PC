@@ -207,7 +207,7 @@ export function HeaderActionItems() {
           onClick={openUpdateDialog}
           title={`BitChord ${softwareUpdate.available.version} is available`}
           aria-label={`BitChord ${softwareUpdate.available.version} is available`}
-          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-pill bg-key/90 px-3.5 text-[13px] font-semibold leading-none text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-95"
+          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-pill border border-white/10 bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)] px-3.5 text-[13px] font-semibold leading-none text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.3),0_2px_12px_rgb(0_0_0/0.2)] transition-[background-color,color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_20%,transparent)] hover:text-primary active:scale-95"
         >
           <CircleArrowDown size={16} />
           <span className="max-lg:hidden">

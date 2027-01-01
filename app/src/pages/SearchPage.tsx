@@ -264,7 +264,7 @@ export default function SearchPage() {
         <SearchField initial={query} onSearch={(q) => setSearch(q)} />
       </div>
       {bigMode && <div className="hidden h-4 sm:block" aria-hidden="true" />}
-      <ScopePicker scope={scope} onChange={(next) => setSearch(query, next)} />
+      {(!bigMode || query) && <ScopePicker scope={scope} onChange={(next) => setSearch(query, next)} />}
       {scope === 'addons' ? (
         query ? (
           <AddonResults query={query} />
