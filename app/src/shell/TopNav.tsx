@@ -64,10 +64,10 @@ function activeNavKeyFor(pathname: string): ActiveNavKey {
 }
 
 const pillLink =
-  'group relative z-1 inline-flex h-[36px] items-center gap-1.5 rounded-pill px-4 type-[500_13.5px/16px] tracking-[-0.005em] text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-primary';
+  'group relative z-1 inline-flex h-10 items-center gap-2 rounded-pill px-[18px] type-[500_14.5px/18px] tracking-[-0.006em] text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-primary';
 
 const pillIcon =
-  'inline-grid size-[17px] flex-none place-items-center opacity-80 transition-[opacity,color] duration-200 [color:var(--artist-icon,currentColor)] group-hover:opacity-100 group-data-[active=true]:opacity-100 group-data-[active=true]:[color:var(--artist-icon,var(--keyColor))]';
+  'inline-grid size-[18px] flex-none place-items-center opacity-80 transition-[opacity,color] duration-200 [color:var(--artist-icon,currentColor)] group-hover:opacity-100 group-data-[active=true]:opacity-100 group-data-[active=true]:[color:var(--artist-icon,var(--keyColor))]';
 
 const noDrag = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
@@ -363,17 +363,10 @@ export function TopNav() {
       : 'shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_8px_28px_rgb(0_0_0/0.22)]!'
   }`;
 
-  const dockDivider = (
-    <span
-      aria-hidden="true"
-      className="mx-1 h-5 w-px flex-none bg-[color-mix(in_srgb,var(--systemPrimary)_14%,transparent)]"
-    />
-  );
-
   return (
     <header
       aria-label="Main"
-      className="pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-center justify-center px-6 sm:flex"
+      className="pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-start justify-center px-6 pt-[52px] sm:flex"
     >
       {/* Invisible frameless drag strip kept clear of the left-side traffic-light controls. */}
       {config.desktop && (
@@ -384,21 +377,25 @@ export function TopNav() {
         />
       )}
 
-      {/* Center unified floating glass pill: Logo | Primary Nav */}
-      <nav aria-label="Primary" style={noDrag} className={`${capsuleStyle} h-11 max-w-full gap-0.5 px-1.5`}>
+      {/* Left: Pure BitChord logo mark aligned flush with the page gutter on the pills' midline */}
+      <div
+        className="pointer-events-auto absolute top-[52px] left-(--body-gutter) flex h-[50px] items-center"
+        style={noDrag}
+      >
         <PrefetchLink
           to="/home"
           state={{ restoreScroll: true }}
-          className="inline-flex h-9 flex-none items-center justify-center rounded-pill px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
+          className="-ml-2.5 inline-flex h-11 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color,box-shadow] duration-200 hover:scale-[1.04] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.16)] active:scale-95"
           aria-label="BitChord, Home"
           onClick={(e) => onNavClick('/home', e)}
         >
-          <LogoMark size={26} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
+          <LogoMark size={48} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
         </PrefetchLink>
+      </div>
 
-        {dockDivider}
-
-        <div ref={navRef} className="relative flex h-9 items-center gap-0.5">
+      {/* Center floating glass pill: Primary Nav */}
+      <nav aria-label="Primary" style={noDrag} className={`${capsuleStyle} h-[50px] max-w-full gap-0.5 px-1.5`}>
+        <div ref={navRef} className="relative flex h-10 items-center gap-1">
           <span
             ref={indicatorRef}
             aria-hidden="true"
@@ -412,7 +409,7 @@ export function TopNav() {
             className={pillLink}
             onClick={(e) => onNavClick('/home', e)}
           >
-            <HomeIcon size={17} className={pillIcon} />
+            <HomeIcon size={18} className={pillIcon} />
             <span>Home</span>
           </PrefetchNavLink>
           <PrefetchNavLink
@@ -423,7 +420,7 @@ export function TopNav() {
             className={pillLink}
             onClick={(e) => onNavClick('/new', e)}
           >
-            <NewIcon size={17} className={pillIcon} />
+            <NewIcon size={18} className={pillIcon} />
             <span>New</span>
           </PrefetchNavLink>
           <LibraryMenuButton active={activeKey === 'library'} registerRef={registerRef('library')} />
@@ -444,7 +441,7 @@ export function TopNav() {
               }
             }}
           >
-            <SearchIcon size={17} className={pillIcon} />
+            <SearchIcon size={18} className={pillIcon} />
             <span className="max-md:hidden">Search</span>
           </PrefetchNavLink>
         </div>
@@ -453,7 +450,7 @@ export function TopNav() {
       {/* Right: Separate Android-style ArtworkPageActions glass pill (downloads/updates + avatar). */}
       {!inSettings && (
         <div
-          className="pointer-events-auto absolute top-1/2 right-(--body-gutter) flex -translate-y-1/2 items-center"
+          className="pointer-events-auto absolute top-[52px] right-(--body-gutter) flex h-[50px] items-center"
           style={noDrag}
         >
           <HeaderActions scrolled={scrolled} />

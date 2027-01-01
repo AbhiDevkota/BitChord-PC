@@ -122,28 +122,28 @@ function useDownloadBadge(): DownloadBadgeSnapshot {
 
 /** Circular batch progress ring with a bare arrow inside, matching Android's TopBarDownloadButton. */
 function HeaderDownloadRing({ fraction }: { fraction: number }) {
-  const r = 9;
+  const r = 10;
   const c = 2 * Math.PI * r;
   const progress = Math.max(0.04, Math.min(1, fraction));
   const dashOffset = c * (1 - progress);
   return (
     <span className="relative inline-grid size-6 place-items-center" aria-hidden="true">
-      <svg width={22} height={22} viewBox="0 0 22 22" fill="none" className="absolute inset-0 m-auto">
-        <circle cx="11" cy="11" r={r} stroke="currentColor" strokeOpacity={0.22} strokeWidth={2} />
+      <svg width={24} height={24} viewBox="0 0 24 24" fill="none" className="absolute inset-0 m-auto">
+        <circle cx="12" cy="12" r={r} stroke="currentColor" strokeOpacity={0.22} strokeWidth={2} />
         <circle
-          cx="11"
-          cy="11"
+          cx="12"
+          cy="12"
           r={r}
           stroke="currentColor"
           strokeWidth={2}
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={dashOffset}
-          transform="rotate(-90 11 11)"
+          transform="rotate(-90 12 12)"
           className="transition-[stroke-dashoffset] duration-300 ease-out"
         />
       </svg>
-      <ArrowDown size={11} strokeWidth={2.6} />
+      <ArrowDown size={12} strokeWidth={2.6} />
     </span>
   );
 }
@@ -176,7 +176,7 @@ function HeaderDownloadButton() {
       }}
       title={title}
       aria-label={title}
-      className={`inline-grid size-8 flex-none place-items-center rounded-full transition-[background-color,transform,color] duration-150 hover:bg-quinary active:scale-95 ${
+      className={`inline-grid size-9 flex-none place-items-center rounded-full transition-[background-color,transform,color] duration-150 hover:bg-quinary active:scale-95 ${
         isFailed ? 'text-destructive' : 'text-key'
       }`}
     >
@@ -207,9 +207,9 @@ export function HeaderActionItems() {
           onClick={openUpdateDialog}
           title={`BitChord ${softwareUpdate.available.version} is available`}
           aria-label={`BitChord ${softwareUpdate.available.version} is available`}
-          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-pill bg-key/90 px-3 type-callout-emphasized text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-95"
+          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-pill bg-key/90 px-3.5 text-[13px] font-semibold leading-none text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-95"
         >
-          <CircleArrowDown size={15} />
+          <CircleArrowDown size={16} />
           <span className="max-lg:hidden">
             {softwareUpdate.download.state === 'ready'
               ? 'Install'
@@ -225,11 +225,11 @@ export function HeaderActionItems() {
           to="/extension"
           aria-label="BitChord Extension"
           title={update.state === 'available' ? `Update available (${update.latest.version})` : 'BitChord Extension'}
-          className="relative grid size-8 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
+          className="relative grid size-9 flex-none place-items-center rounded-full text-secondary transition-colors duration-150 hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
         >
-          <MdOutlineExtension size={18} />
+          <MdOutlineExtension size={19} />
           {update.state === 'available' && (
-            <span className="absolute top-1 right-1 size-2 rounded-full bg-key" aria-hidden="true" />
+            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-key" aria-hidden="true" />
           )}
         </PrefetchNavLink>
       )}
@@ -245,7 +245,7 @@ export function HeaderActionItems() {
 export function HeaderActions({ scrolled = false }: { scrolled?: boolean } = {}) {
   return (
     <div
-      className={`glass-pill relative flex h-11 flex-none items-center gap-1 rounded-pill p-1.5 transition-[background-color,box-shadow,transform] duration-250 ${
+      className={`glass-pill relative flex h-[50px] flex-none items-center gap-1.5 rounded-pill p-1.5 transition-[background-color,box-shadow,transform] duration-250 ${
         scrolled
           ? 'bg-[color-mix(in_srgb,var(--glassMaterialBackground)_92%,var(--pageBG))]! shadow-[inset_0_0.5px_0_rgb(255_255_255/0.26),0_14px_38px_rgb(0_0_0/0.34)]!'
           : 'shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_8px_28px_rgb(0_0_0/0.22)]!'
