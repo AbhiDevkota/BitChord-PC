@@ -1,5 +1,6 @@
-import { ArrowUpRight, ChevronsUpDown } from 'lucide-react';
+import { ArrowUpRight, ChevronsUpDown, Settings, User } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { useRefreshYtAuth, useSelectChannel, useSetConnected, useYtAuth } from '@/extension/useYtAuth';
 
@@ -36,31 +37,162 @@ function GoogleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-function Avatar({ src, name, size }: { src: string | null; name: string; size: number }) {
+function Avatar({ src, name, size, className = '' }: { src: string | null; name: string; size: number; className?: string }) {
   return src ? (
-    <img className={avatar} src={src} alt="" width={size} height={size} referrerPolicy="no-referrer" />
+    <img className={`${avatar} ${className}`} src={src} alt="" width={size} height={size} referrerPolicy="no-referrer" />
   ) : (
-    <span className={avatar} style={{ width: size, height: size }} aria-hidden="true">
+    <span className={`${avatar} ${className}`} style={{ width: size, height: size }} aria-hidden="true">
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
 }
 
 /**
- * The sidebar's account control: avatar and name when signed in,
- * or a white "Continue with Google" capsule when signed out.
+ * The account control:
+ * - Default (sidebar): avatar and name when signed in, or white "Continue with Google" capsule.
+ * - `compact` (top nav): tighter pill with avatar and name.
+ * - `avatarOnly` (Big Mode page header): picture-only circle matching Android's TopBarAccountButton,
+ *   opening a menu with account switching and "Open Settings" at the bottom.
  *
  * There is no sign-in form (prompt §5.3): BitChord uses the YouTube session
  * this browser already has, through the extension. "Continue with Google" opens
  * Google's own sign-in; the extension notices the new session and this updates itself.
  */
-export function AccountButton({ compact = false }: { compact?: boolean } = {}) {
+export function AccountButton({ compact = false, avatarOnly = false }: { compact?: boolean; avatarOnly?: boolean } = {}) {
+  const navigate = useNavigate();
   const status = useYtAuth();
   const select = useSelectChannel();
   const connect = useSetConnected();
   const refresh = useRefreshYtAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
+
+  if (avatarOnly) {
+    const auth = status.state === 'ready' ? status.auth : null;
+    const active = auth?.browserSignedIn && auth.connected ? auth.active : null;
+    const label = active ? active.name : 'Account';
+    const showSettingsItem = (
+      <MenuItem
+        icon={<Settings size={16} strokeWidth={1.9} />}
+        onSelect={() => {
+          close();
+          navigate('/settings');
+        }}
+      >
+        Open Settings
+      </MenuItem>
+    );
+
+    return (
+      <>
+        <button
+          type="button"
+          className="relative inline-grid size-8 flex-none place-items-center overflow-hidden rounded-full bg-quinary text-secondary ring-[0.5px] ring-vibrant-divider transition-[transform,filter,box-shadow] duration-150 hover:scale-[1.04] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key active:scale-[0.96] aria-expanded:ring-key/50"
+          aria-label={label}
+          title={auth?.problem ?? label}
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
+        >
+          {active ? (
+            <Avatar src={active.avatarUrl} name={active.name} size={32} className="size-8 text-[12px]" />
+          ) : (
+            <User size={16} strokeWidth={2} aria-hidden="true" />
+          )}
+        </button>
+        {anchor && (
+          <Menu
+            anchor={anchor}
+            placement="below-end"
+            onClose={close}
+            label="Account"
+            panelClassName="max-w-[300px] min-w-[230px]"
+          >
+            {active && auth ? (
+              <>
+                {auth.accounts.map((account) => (
+                  <div key={account.authUser} role="group" aria-label={account.email ?? account.name}>
+                    <MenuHeader>{account.email ?? account.name}</MenuHeader>
+                    {account.channels.map((channel) => (
+                      <MenuItem
+                        key={channel.id}
+                        checked={channel.id === active.id}
+                        icon={<Avatar src={channel.avatarUrl} name={channel.name} size={20} />}
+                        trailing={channel.brand ? 'Brand' : undefined}
+                        onSelect={() => {
+                          close();
+                          if (channel.id !== active.id) select.mutate(channel.id);
+                        }}
+                      >
+                        {channel.name}
+                      </MenuItem>
+                    ))}
+                  </div>
+                ))}
+                <MenuSeparator />
+                <MenuItem
+                  onSelect={() => {
+                    close();
+                    window.open(SIGN_IN_URL.replace('ServiceLogin', 'AddSession'), '_blank', 'noreferrer');
+                  }}
+                  trailing={<ArrowUpRight size={13} />}
+                >
+                  Add Account
+                </MenuItem>
+                <MenuItem
+                  destructive
+                  onSelect={() => {
+                    close();
+                    connect.mutate(false);
+                  }}
+                >
+                  Disconnect from BitChord
+                </MenuItem>
+                <MenuSeparator />
+              </>
+            ) : auth ? (
+              <>
+                {!auth.browserSignedIn ? (
+                  <MenuItem
+                    icon={<GoogleIcon size={16} />}
+                    trailing={<ArrowUpRight size={13} />}
+                    onSelect={() => {
+                      close();
+                      window.open(SIGN_IN_URL, '_blank', 'noreferrer');
+                    }}
+                  >
+                    Continue with Google
+                  </MenuItem>
+                ) : !auth.connected ? (
+                  <MenuItem
+                    disabled={connect.isPending}
+                    onSelect={() => {
+                      close();
+                      connect.mutate(true);
+                    }}
+                  >
+                    Connect YouTube Music
+                  </MenuItem>
+                ) : (
+                  <MenuItem
+                    disabled={refresh.isPending}
+                    onSelect={() => {
+                      close();
+                      refresh.mutate();
+                    }}
+                  >
+                    {refresh.isPending ? 'Reading…' : 'Retry YouTube Sign-In'}
+                  </MenuItem>
+                )}
+                <MenuSeparator />
+              </>
+            ) : null}
+            {showSettingsItem}
+          </Menu>
+        )}
+      </>
+    );
+  }
 
   if (status.state !== 'ready') return null;
   const { auth } = status;

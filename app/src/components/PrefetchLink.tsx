@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Link, NavLink, type LinkProps, type NavLinkProps } from 'react-router';
 import { preloadRoute } from '@/pageRegistry';
 
@@ -23,9 +24,16 @@ export function PrefetchLink({ to, onPointerEnter, onFocus, ...rest }: LinkProps
   );
 }
 
-export function PrefetchNavLink({ to, onPointerEnter, onFocus, ...rest }: NavLinkProps) {
+export function PrefetchNavLink({
+  to,
+  onPointerEnter,
+  onFocus,
+  ref,
+  ...rest
+}: NavLinkProps & { ref?: Ref<HTMLAnchorElement> }) {
   return (
     <NavLink
+      ref={ref}
       to={to}
       onPointerEnter={(e) => {
         warm(to);

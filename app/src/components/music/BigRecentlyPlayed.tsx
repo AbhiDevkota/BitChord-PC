@@ -63,7 +63,7 @@ function HeroRecentCard({
           onPlayOrToggle();
         }
       }}
-      className="group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[18px] border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] px-4 py-4 text-left shadow-[0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(150%)_blur(18px)] transition-[border-color,transform] duration-200 hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px]"
+      className="group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[20px] border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] px-4 py-4 text-left shadow-[inset_0_0.5px_0_rgb(255_255_255/0.14),0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(160%)_blur(20px)] transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-[1px] hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_7.5%,var(--pageBG))] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_14px_34px_rgb(0_0_0/0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px]"
     >
       {/* Album cover with hover-only circular Play/Pause button at bottom center. */}
       <div className="relative shrink-0 pb-2.5">
@@ -77,7 +77,7 @@ function HeroRecentCard({
             e.stopPropagation();
             onPlayOrToggle();
           }}
-          className="absolute bottom-[-2px] left-1/2 grid size-9 -translate-x-1/2 place-items-center rounded-full border border-white/15 bg-[rgb(12_12_14/0.86)] text-white opacity-0 shadow-[0_6px_16px_rgb(0_0_0/0.55)] [backdrop-filter:blur(10px)] transition-[opacity,transform,background-color] duration-150 group-hover/hero:opacity-100 hover:scale-105 hover:bg-key-bg focus-visible:opacity-100 active:scale-95"
+          className="absolute bottom-[-2px] left-1/2 grid size-9 -translate-x-1/2 scale-90 place-items-center rounded-full border border-white/15 bg-[rgb(12_12_14/0.86)] text-white opacity-0 shadow-[0_6px_16px_rgb(0_0_0/0.4)] [backdrop-filter:blur(10px)] transition-[opacity,transform,background-color] duration-180 group-hover/hero:scale-100 group-hover/hero:opacity-100 hover:scale-105 hover:bg-key-bg focus-visible:scale-100 focus-visible:opacity-100 active:scale-95"
         >
           {isPlaying ? <PauseIcon size={15} /> : <PlayIcon size={15} className="translate-x-[1px]" />}
         </button>

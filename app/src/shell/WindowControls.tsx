@@ -41,12 +41,13 @@ export function WindowControls() {
 
   const controls = desktop.windowControls;
 
-  const btn =
-    'inline-grid size-11 place-items-center text-secondary transition-colors duration-150 hover:text-primary hover:bg-quinary';
+  const btn = bigMode
+    ? 'inline-grid size-9 place-items-center rounded-full text-secondary transition-[background-color,color,transform] duration-150 hover:text-primary hover:bg-quinary active:scale-95'
+    : 'inline-grid size-11 place-items-center text-secondary transition-colors duration-150 hover:text-primary hover:bg-quinary';
 
   return (
     <div
-      className={`fixed top-0 right-0 z-[calc(var(--z-web-chrome)+2)] flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center' : ''}`}
+      className={`fixed top-0 right-0 z-[calc(var(--z-web-chrome)+2)] flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center sm:gap-0.5 sm:pr-4' : ''}`}
       data-tint={pageTint ? (pageTint.dark ? 'dark' : 'light') : undefined}
       style={
         {
@@ -56,17 +57,21 @@ export function WindowControls() {
       }
     >
       <button className={btn} onClick={() => controls.minimize()} aria-label="Minimize">
-        <Minus size={16} strokeWidth={1.5} />
+        <Minus size={15} strokeWidth={1.6} />
       </button>
       <button className={btn} onClick={() => controls.maximize()} aria-label="Maximize">
-        <Square size={13} strokeWidth={1.5} />
+        <Square size={12.5} strokeWidth={1.6} />
       </button>
       <button
-        className="inline-grid size-11 place-items-center text-secondary transition-colors duration-150 hover:bg-red hover:text-white"
+        className={
+          bigMode
+            ? 'inline-grid size-9 place-items-center rounded-full text-secondary transition-[background-color,color,transform] duration-150 hover:bg-red hover:text-white active:scale-95'
+            : 'inline-grid size-11 place-items-center text-secondary transition-colors duration-150 hover:bg-red hover:text-white'
+        }
         onClick={() => controls.close()}
         aria-label="Close"
       >
-        <X size={16} strokeWidth={1.5} />
+        <X size={15} strokeWidth={1.6} />
       </button>
     </div>
   );

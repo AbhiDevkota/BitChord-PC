@@ -163,6 +163,19 @@
 @media (min-width: 484px) {
   :root[data-big-mode='1'] {
     --web-navigation-width: 0px;
+    --player-bottom-offset: 24px;
+  }
+}
+
+@media (min-width: 1000px) {
+  :root[data-big-mode='1'] {
+    --body-gutter: 52px;
+  }
+}
+
+@media (min-width: 1580px) {
+  :root[data-big-mode='1'] {
+    --body-gutter: 68px;
   }
 }
 

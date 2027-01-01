@@ -39,6 +39,7 @@ const fadingFavorite = `${actionBase} ${fadeForVolume}`;
 /** The floating glass player pill (report ┬º1). */
 export function PlayerBar() {
   const sidePanel = useUi((s) => s.sidePanel);
+  const bigMode = useUi((s) => s.bigMode);
   const toggleSidePanel = useUi((s) => s.toggleSidePanel);
   const fullScreenPhase = useUi((s) => s.fullScreenPhase);
   const setFullScreen = useUi((s) => s.setFullScreen);
@@ -160,7 +161,10 @@ export function PlayerBar() {
       data-panel-open={sidePanel !== null}
     >
       {/* Untransformed wrapper so FullScreenPlayer always measures the resting pill bounds. */}
-      <div data-player-pill className="relative h-(--player-pill-height) w-[min(668px,100%)] rounded-pill">
+      <div
+        data-player-pill
+        className={`relative h-(--player-pill-height) rounded-pill ${bigMode ? 'w-[min(740px,100%)]' : 'w-[min(668px,100%)]'}`}
+      >
         <div
           data-pill-catching={catching || undefined}
           onAnimationEnd={() => setCatching(false)}
