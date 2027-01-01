@@ -348,6 +348,8 @@ export function TopNav() {
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const targetPosRef = useRef<{ left: number; width: number } | null>(null);
   const optimisticKeyRef = useRef<ActiveNavKey>(null);
+  const activeKeyRef = useRef<ActiveNavKey>(activeKey);
+  activeKeyRef.current = activeKey;
   const revertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const registerRef = useCallback(
@@ -442,13 +444,29 @@ export function TopNav() {
       revertTimerRef.current = setTimeout(() => {
         if (optimisticKeyRef.current === key) {
           optimisticKeyRef.current = null;
-          moveToKey(activeKey, true);
+          moveToKey(activeKeyRef.current, true);
         }
       }, 450);
       navigate(to, { state: { restoreScroll: true } });
     },
     [activeKey, moveToKey, navigate],
   );
+
+  // Keep the pill glued to its tab whenever the nav bar resizes (e.g. Search expanding/collapsing).
+  // Kept in its own effect so early returns in route-sync never detach the observer.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const observer = new ResizeObserver(() => {
+      const nextW = nav.getBoundingClientRect().width;
+      if (Math.abs(nextW - lastNavWidthRef.current) > 0.5) {
+        const key = optimisticKeyRef.current ?? activeKeyRef.current;
+        moveToKey(key, false);
+      }
+    });
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [moveToKey, spotifySignedIn]);
 
   // Sync on route changes (skips redundant re-trigger when already jumped on pointerdown).
   useLayoutEffect(() => {
@@ -463,19 +481,7 @@ export function TopNav() {
     optimisticKeyRef.current = null;
     moveToKey(activeKey, indicatorReadyRef.current);
     indicatorReadyRef.current = true;
-
-    const nav = navRef.current;
-    if (!nav) return;
-    // Ignore tiny width shifts from active font-weight so the spring slide is never interrupted.
-    const observer = new ResizeObserver(() => {
-      const nextW = nav.getBoundingClientRect().width;
-      if (Math.abs(nextW - lastNavWidthRef.current) > 1) {
-        moveToKey(activeKey, false);
-      }
-    });
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [activeKey, location.pathname, spotifySignedIn, moveToKey]);
+  }, [activeKey, location.pathname, location.search, spotifySignedIn, moveToKey]);
 
   // Deepen the floating capsules slightly once the page scrolls underneath them.
   const [scrolled, setScrolled] = useState(false);
