@@ -406,8 +406,10 @@
   font: --value([*]) var(--font-family);
 }
 
-/* Clip only horizontally so tall Indic ascenders (rasso, dirga, chandrabindu) aren't shaved off. */
+/* Clip only horizontally so tall Indic ascenders (rasso, dirga, chandrabindu) aren't shaved off.
+   Keep min-width: 0 because overflow-x: clip doesn't disable flex/grid min-width: auto. */
 @utility truncate {
+  min-width: 0;
   overflow-x: clip;
   overflow-y: visible;
   text-overflow: ellipsis;

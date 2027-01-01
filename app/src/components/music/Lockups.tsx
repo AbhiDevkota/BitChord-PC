@@ -14,8 +14,8 @@ const isPlayable = (item: MusicItem) => item.kind === 'song' || item.kind === 'v
 
 /* Lockups (report §2). */
 const lockup = 'flex min-w-0 flex-col [contain:layout_style]';
-const caption = 'mt-2 flex min-w-0 flex-col gap-px';
-const title = 'flex min-w-0 items-center type-callout [&>:first-child]:truncate';
+const caption = 'mt-2 flex min-w-0 flex-col gap-px overflow-x-clip';
+const title = 'flex min-w-0 max-w-full items-center overflow-x-clip type-callout';
 const subtitle = 'truncate type-callout text-secondary';
 const overlayLink = 'absolute inset-0 z-1 rounded-[inherit]';
 
@@ -110,11 +110,11 @@ export function SquareLockup({ item, width = 220 }: { item: MusicItem; width?: n
       <div className={caption}>
         <div className={title}>
           {href ? (
-            <PrefetchLink to={href} className="hover:underline">
+            <PrefetchLink to={href} className="min-w-0 truncate hover:underline">
               {item.title}
             </PrefetchLink>
           ) : (
-            <span>{item.title}</span>
+            <span className="min-w-0 truncate">{item.title}</span>
           )}
           {item.explicit && <ExplicitBadge />}
         </div>
@@ -133,7 +133,7 @@ export function VideoLockup({ item, width = 300 }: { item: MusicItem; width?: nu
       <LockupArtwork item={item} width={width} aspect={16 / 9} />
       <div className={caption}>
         <div className={title}>
-          <span>{item.title}</span>
+          <span className="min-w-0 truncate">{item.title}</span>
           {item.explicit && <ExplicitBadge />}
         </div>
         <div className={subtitle}>{item.subtitle}</div>
