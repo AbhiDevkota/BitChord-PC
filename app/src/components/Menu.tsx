@@ -17,7 +17,9 @@ interface MenuProps {
   children: ReactNode;
 }
 
-const MENU_RADIUS = 16;
+const MENU_RADIUS = 18;
+const OPEN_MS = 420;
+const CLOSE_MS = 230;
 
 function originFor(placement: MenuPlacement): string {
   if (placement === 'above-start') return 'bottom left';
@@ -30,6 +32,23 @@ function anchorRadiusPx(anchor: HTMLElement, rect: DOMRect): number {
   const raw = parseFloat(getComputedStyle(anchor).borderRadius) || 0;
   const maxR = Math.min(rect.width, rect.height) / 2;
   return Math.min(maxR, raw > 0 ? raw : 10);
+}
+
+function collapsedClipPath(placement: MenuPlacement, dW: number, dH: number, radius: number): string {
+  const w = Math.max(0, dW);
+  const h = Math.max(0, dH);
+  if (placement === 'below-end') return `inset(0px 0px ${h}px ${w}px round ${radius}px)`;
+  if (placement === 'below-start') return `inset(0px ${w}px ${h}px 0px round ${radius}px)`;
+  if (placement === 'above-end') return `inset(${h}px 0px 0px ${w}px round ${radius}px)`;
+  return `inset(${h}px ${w}px 0px 0px round ${radius}px)`;
+}
+
+function openClipPath(): string {
+  return `inset(0px 0px 0px 0px round ${MENU_RADIUS}px)`;
+}
+
+function closedOffsetY(placement: MenuPlacement): number {
+  return placement.startsWith('above') ? 4 : -4;
 }
 
 /** Contextual glass menu that morphs from its trigger button's bounds. */
@@ -80,6 +99,7 @@ export function Menu({
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!el || reducedMotion) {
         anchor.style.opacity = '';
+        anchor.style.transform = '';
         onClose();
         if (refocus) anchor.focus();
         return;
@@ -88,43 +108,44 @@ export function Menu({
       const menuRect = el.getBoundingClientRect();
       const anchorRect = anchor.getBoundingClientRect();
       const targetR = anchorRadiusPx(anchor, anchorRect);
+      const dW = menuRect.width - anchorRect.width;
+      const dH = menuRect.height - anchorRect.height;
+      const offsetY = closedOffsetY(placement);
 
-      // Lock inner width so items don't wrap while collapsing.
-      if (inner) {
-        inner.style.width = `${inner.offsetWidth}px`;
-      }
+      el.style.transformOrigin = originFor(placement);
+      el.style.willChange = 'clip-path, transform, opacity';
       el.style.transition = 'none';
-      el.style.minWidth = '0px';
-      el.style.width = `${menuRect.width}px`;
-      el.style.height = `${menuRect.height}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
-      el.style.overflow = 'hidden';
+      el.style.clipPath = openClipPath();
+      el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      el.style.opacity = '1';
       void el.offsetHeight;
 
-      el.style.willChange = 'width, height, border-radius, opacity';
-      el.style.transition =
-        'width 0.3s var(--spring-close), height 0.3s var(--spring-close), border-radius 0.26s ease-out, opacity 0.1s ease-out 0.2s';
-      el.style.width = `${anchorRect.width}px`;
-      el.style.height = `${anchorRect.height}px`;
-      el.style.borderRadius = `${targetR}px`;
+      el.style.transition = `clip-path ${CLOSE_MS}ms cubic-bezier(0.32, 0.72, 0, 1), transform ${CLOSE_MS}ms cubic-bezier(0.32, 0.72, 0, 1), opacity 140ms ease-in 90ms`;
+      el.style.clipPath = collapsedClipPath(placement, dW, dH, targetR);
+      el.style.transform = `translate3d(0, ${offsetY}px, 0) scale(0.95)`;
       el.style.opacity = '0';
 
       if (inner) {
-        inner.style.transition = 'opacity 0.1s ease-in, transform 0.22s ease-in';
+        inner.style.transition = 'opacity 100ms ease-in, transform 180ms cubic-bezier(0.32, 0.72, 0, 1), filter 120ms ease-in';
         inner.style.opacity = '0';
-        inner.style.transform = 'scale(0.86)';
+        inner.style.transform = `translate3d(0, ${offsetY}px, 0) scale(0.94)`;
+        inner.style.filter = 'blur(5px)';
       }
 
+      // Fade and spring the avatar back in seamlessly right as the glass pill arrives.
       revealAnchorTimer.current = setTimeout(() => {
+        anchor.style.transition = 'opacity 140ms ease-out, transform 280ms var(--spring-soft)';
         anchor.style.opacity = '';
-      }, 190);
+        anchor.style.transform = '';
+      }, 115);
 
       closeTimer.current = setTimeout(() => {
+        anchor.style.transition = '';
         onClose();
         if (refocus) anchor.focus();
-      }, 310);
+      }, CLOSE_MS + 20);
     },
-    [anchor, onClose],
+    [anchor, onClose, placement],
   );
 
   useLayoutEffect(() => {
@@ -135,71 +156,75 @@ export function Menu({
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const prevAnchorTransition = anchor.style.transition;
 
-    anchor.style.transition = 'none';
-    anchor.style.opacity = '0';
-
     if (reducedMotion) {
+      anchor.style.opacity = '0';
       return () => {
         anchor.style.opacity = '';
+        anchor.style.transform = '';
         anchor.style.transition = prevAnchorTransition;
       };
     }
 
-    // Clear prior inline dimensions before measuring (React StrictMode mounts twice).
-    el.style.transition = 'none';
-    el.style.width = '';
-    el.style.height = '';
-    el.style.minWidth = '';
-    el.style.overflow = '';
-    if (inner) inner.style.width = '';
+    // Smoothly tuck the avatar into the expanding liquid-glass surface.
+    anchor.style.transition = 'opacity 110ms ease-out, transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+    anchor.style.opacity = '0';
+    anchor.style.transform = 'scale(0.9)';
 
+    // Measure final bounds once — GPU-composited clip-path + transform avoids layout/blur thrash.
+    el.style.transition = 'none';
+    el.style.clipPath = '';
+    el.style.transform = '';
+    el.style.opacity = '';
     const fullW = el.offsetWidth;
     const fullH = el.offsetHeight;
     const anchorRect = anchor.getBoundingClientRect();
     const startR = anchorRadiusPx(anchor, anchorRect);
+    const dW = fullW - anchorRect.width;
+    const dH = fullH - anchorRect.height;
+    const offsetY = closedOffsetY(placement);
 
     if (inner) {
-      inner.style.width = `${inner.offsetWidth}px`;
       inner.style.transition = 'none';
       inner.style.opacity = '0';
-      inner.style.transform = 'scale(0.86)';
+      inner.style.transform = `translate3d(0, ${offsetY}px, 0) scale(0.94)`;
+      inner.style.filter = 'blur(6px)';
     }
 
-    el.style.willChange = 'width, height, border-radius';
-    el.style.transition = 'none';
-    el.style.minWidth = '0px';
-    el.style.overflow = 'hidden';
-    el.style.width = `${anchorRect.width}px`;
-    el.style.height = `${anchorRect.height}px`;
-    el.style.borderRadius = `${startR}px`;
+    el.style.transformOrigin = originFor(placement);
+    el.style.willChange = 'clip-path, transform, opacity';
+    el.style.clipPath = collapsedClipPath(placement, dW, dH, startR);
+    el.style.transform = `translate3d(0, ${offsetY}px, 0) scale(0.95)`;
+    el.style.opacity = '0.45';
 
     void el.offsetHeight;
 
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const raf = requestAnimationFrame(() => {
-      el.style.transition =
-        'width 0.5s var(--spring-hero), height 0.5s var(--spring-hero), border-radius 0.34s ease-out';
-      el.style.width = `${fullW}px`;
-      el.style.height = `${fullH}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
+      el.style.transition = `clip-path ${OPEN_MS}ms var(--spring-hero), transform ${OPEN_MS}ms var(--spring-hero), opacity 130ms ease-out`;
+      el.style.clipPath = openClipPath();
+      el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      el.style.opacity = '1';
 
       if (inner) {
-        inner.style.transition = 'opacity 0.22s ease-out 0.06s, transform 0.46s var(--spring-soft) 0.03s';
+        inner.style.transition =
+          'opacity 210ms ease-out 55ms, transform 380ms var(--spring-soft) 25ms, filter 240ms ease-out 45ms';
         inner.style.opacity = '1';
-        inner.style.transform = 'scale(1)';
+        inner.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        inner.style.filter = 'blur(0px)';
       }
 
-      // Release fixed dimensions after settling so submenus can resize.
       settleTimer = setTimeout(() => {
         if (!closingRef.current) {
-          el.style.width = '';
-          el.style.height = '';
-          el.style.minWidth = '';
-          el.style.overflow = '';
-          el.style.willChange = 'auto';
-          if (inner) inner.style.width = '';
+          el.style.clipPath = '';
+          el.style.transform = '';
+          el.style.transformOrigin = '';
+          el.style.willChange = '';
+          if (inner) {
+            inner.style.filter = '';
+            inner.style.transform = '';
+          }
         }
-      }, 520);
+      }, OPEN_MS + 30);
     });
 
     return () => {
@@ -207,21 +232,21 @@ export function Menu({
       if (settleTimer) clearTimeout(settleTimer);
       if (closeTimer.current) clearTimeout(closeTimer.current);
       if (revealAnchorTimer.current) clearTimeout(revealAnchorTimer.current);
-      el.style.width = '';
-      el.style.height = '';
-      el.style.minWidth = '';
-      el.style.overflow = '';
-      el.style.borderRadius = '';
+      el.style.clipPath = '';
+      el.style.transform = '';
+      el.style.transformOrigin = '';
+      el.style.opacity = '';
       el.style.willChange = '';
       if (inner) {
-        inner.style.width = '';
         inner.style.opacity = '';
         inner.style.transform = '';
+        inner.style.filter = '';
       }
       anchor.style.opacity = '';
+      anchor.style.transform = '';
       anchor.style.transition = prevAnchorTransition;
     };
-  }, [anchor]);
+  }, [anchor, placement]);
 
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
@@ -265,7 +290,7 @@ export function Menu({
       />
       <div
         ref={panel}
-        className={`fixed z-(--z-contextual-menus) overflow-y-auto rounded-[16px] border-[0.5px] border-vibrant-divider bg-(--menuMaterialBackground) p-[6px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28),0_12px_40px_var(--glassMaterialShadowColor)] [backdrop-filter:saturate(2.2)_blur(32px)] [contain:layout_style] ${panelClassName} ${closing ? 'pointer-events-none' : ''}`}
+        className={`fixed z-(--z-contextual-menus) overflow-y-auto rounded-[18px] border-[0.5px] border-vibrant-divider bg-(--menuMaterialBackground) p-[6px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28),0_16px_44px_var(--glassMaterialShadowColor)] [backdrop-filter:saturate(2.2)_blur(32px)] [contain:layout_style] ${panelClassName} ${closing ? 'pointer-events-none' : ''}`}
         style={position}
         role="menu"
         aria-label={label}

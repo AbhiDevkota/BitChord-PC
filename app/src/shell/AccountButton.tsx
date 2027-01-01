@@ -87,7 +87,7 @@ export function AccountButton({ compact = false, avatarOnly = false }: { compact
       <>
         <button
           type="button"
-          className="relative inline-grid size-8 flex-none place-items-center overflow-hidden rounded-full bg-quinary text-secondary ring-[0.5px] ring-vibrant-divider transition-[transform,filter,box-shadow] duration-150 hover:scale-[1.04] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key active:scale-[0.96] aria-expanded:ring-key/50"
+          className="relative inline-grid size-[38px] flex-none place-items-center overflow-hidden rounded-full bg-quinary text-secondary ring-[0.5px] ring-vibrant-divider transition-[transform,filter,box-shadow] duration-200 ease-[var(--spring-soft)] hover:scale-[1.06] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key active:scale-[0.94] aria-expanded:ring-key/50"
           aria-label={label}
           title={auth?.problem ?? label}
           aria-haspopup="menu"
@@ -95,9 +95,9 @@ export function AccountButton({ compact = false, avatarOnly = false }: { compact
           onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
         >
           {active ? (
-            <Avatar src={active.avatarUrl} name={active.name} size={32} className="size-8 text-[12px]" />
+            <Avatar src={active.avatarUrl} name={active.name} size={38} className="size-[38px] text-[14px]" />
           ) : (
-            <User size={16} strokeWidth={2} aria-hidden="true" />
+            <User size={18} strokeWidth={2} aria-hidden="true" />
           )}
         </button>
         {anchor && (
