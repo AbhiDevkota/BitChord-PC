@@ -368,11 +368,11 @@ export function TopNav() {
       aria-label="Main"
       className="pointer-events-none isolate absolute inset-x-0 top-0 z-(--z-web-chrome) hidden h-(--top-nav-height) items-start justify-center px-6 pt-[52px] sm:flex"
     >
-      {/* Invisible frameless drag strip kept clear of the left-side traffic-light controls. */}
+      {/* Invisible frameless drag strip strictly above the pills, kept clear of the left traffic lights. */}
       {config.desktop && (
         <div
           aria-hidden="true"
-          className={`pointer-events-auto absolute inset-y-0 right-0 -z-1 ${desktop?.windowControls || MAC_TRAFFIC_LIGHTS ? 'left-[84px]' : 'left-0'}`}
+          className={`pointer-events-auto absolute top-0 right-0 -z-1 h-[48px] ${desktop?.windowControls || MAC_TRAFFIC_LIGHTS ? 'left-[84px]' : 'left-0'}`}
           style={{ WebkitAppRegion: 'drag' } as CSSProperties}
         />
       )}
