@@ -82,22 +82,6 @@ export function AppShell() {
   const contentRef = useRef<HTMLDivElement>(null);
   useRouteMemoryAndScroll(scrollRef, contentRef);
 
-  // Imperatively mark `<main>` scrolled so Big Mode's top fade activates only while scrolling.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !bigMode) {
-      el?.removeAttribute('data-scrolled');
-      return;
-    }
-    const sync = () => el.setAttribute('data-scrolled', el.scrollTop > 8 ? 'true' : 'false');
-    sync();
-    el.addEventListener('scroll', sync, { passive: true });
-    return () => {
-      el.removeEventListener('scroll', sync);
-      el.removeAttribute('data-scrolled');
-    };
-  }, [bigMode]);
-
   // Scale and dim the underlying page imperatively while the full-screen player or a modal is open.
   const canvasRef = useRef<HTMLDivElement>(null);
   const depthRef = useRef<HTMLDivElement>(null);
@@ -182,15 +166,15 @@ export function AppShell() {
           <main
             ref={scrollRef}
             id="scrollable-page"
-            className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0 ${bigMode ? 'big-scroll-mask sm:pt-(--top-nav-height)' : ''}`}
+            className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0 ${bigMode ? 'sm:pt-(--top-nav-height)' : ''}`}
           >
             <div ref={contentRef} className="relative min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
               {bigMode && (
-                <div className="absolute top-[calc(52px-var(--top-nav-height))] left-(--body-gutter) z-10 hidden h-[50px] items-center sm:flex">
+                <div className="absolute top-[calc(62px-var(--top-nav-height))] left-(--body-gutter) z-10 hidden h-[50px] items-center sm:flex">
                   <PrefetchLink
                     to="/home"
                     state={{ restoreScroll: true }}
-                    className="-ml-2.5 inline-flex h-11 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
+                    className="-ml-2.5 inline-flex h-12 items-center justify-center rounded-full px-2.5 opacity-95 transition-[opacity,transform,background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_8%,transparent)] hover:opacity-100 active:scale-95"
                     aria-label="BitChord, Home"
                     onClick={(e) => {
                       if (location.pathname === '/home') {
@@ -199,7 +183,7 @@ export function AppShell() {
                       }
                     }}
                   >
-                    <LogoMark size={48} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
+                    <LogoMark size={58} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
                   </PrefetchLink>
                 </div>
               )}

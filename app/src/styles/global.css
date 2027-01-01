@@ -702,12 +702,6 @@
       0 12px 36px color-mix(in srgb, var(--glassMaterialShadowColor) 85%, transparent);
   }
 
-  /* Soft top melt applied to <main> only while scrolled in Big Mode — zero bar or box drawn. */
-  .big-scroll-mask[data-scrolled='true'] {
-    -webkit-mask-image: linear-gradient(180deg, transparent 0px, rgb(0 0 0 / 0.16) 58px, #000 118px);
-    mask-image: linear-gradient(180deg, transparent 0px, rgb(0 0 0 / 0.16) 58px, #000 118px);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
