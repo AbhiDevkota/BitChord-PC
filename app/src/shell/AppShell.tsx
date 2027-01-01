@@ -33,6 +33,22 @@ import { scrollPageToTop, useRouteMemoryAndScroll } from './navigationMemory';
 
 const mobile = isMobileBrowser();
 
+/** Show the Big Mode BitChord mark only on top-level nav pages, not detail or settings views. */
+function showBigModeLogo(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname === '/home' ||
+    pathname.startsWith('/home/') ||
+    pathname === '/new' ||
+    pathname.startsWith('/new/') ||
+    pathname === '/search' ||
+    pathname.startsWith('/search/') ||
+    pathname.startsWith('/library/') ||
+    pathname === '/spotify' ||
+    pathname === '/spotify/'
+  );
+}
+
 /**
  * The app frame (report §1): glass sidebar, the scrolling page, the floating
  * player pill, the side panel, and the bottom band when there is one.
@@ -169,7 +185,7 @@ export function AppShell() {
             className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0 ${bigMode ? 'sm:pt-(--top-nav-height)' : ''}`}
           >
             <div ref={contentRef} className="relative min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
-              {bigMode && (
+              {bigMode && showBigModeLogo(location.pathname) && (
                 <div className="absolute top-[calc(62px-var(--top-nav-height))] left-(--body-gutter) z-10 hidden h-[50px] items-center sm:flex">
                   <PrefetchLink
                     to="/home"

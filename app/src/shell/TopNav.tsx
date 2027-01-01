@@ -51,16 +51,40 @@ const LIBRARY_LINKS = [
 
 type ActiveNavKey = 'home' | 'new' | 'explore' | 'library' | 'spotify' | 'search' | null;
 
+function isLibraryBrowsePath(pathname: string): boolean {
+  if (!pathname.startsWith('/browse/')) return false;
+  let id: string;
+  try {
+    id = decodeURIComponent(pathname.slice('/browse/'.length)).toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    id.includes('recap') ||
+    id.startsWith('femusic_history') ||
+    id.startsWith('femusic_listen_again') ||
+    id.startsWith('femusic_mixed_for_you') ||
+    id.startsWith('femusic_liked_') ||
+    id.startsWith('femusic_library_')
+  );
+}
+
 function activeNavKeyFor(pathname: string, search: string): ActiveNavKey {
   if (pathname === '/' || pathname.startsWith('/home')) return 'home';
   if (pathname.startsWith('/new')) return 'new';
-  if (pathname.startsWith('/library') || pathname.startsWith('/downloads') || pathname.startsWith('/playlist/')) {
+  if (
+    pathname.startsWith('/library') ||
+    pathname.startsWith('/downloads') ||
+    pathname.startsWith('/playlist/') ||
+    isLibraryBrowsePath(pathname)
+  ) {
     return 'library';
   }
   if (pathname.startsWith('/spotify')) return 'spotify';
   if (pathname.startsWith('/search')) {
     return new URLSearchParams(search).get('q') ? 'search' : 'explore';
   }
+  if (pathname.startsWith('/browse/')) return 'explore';
   return null;
 }
 
