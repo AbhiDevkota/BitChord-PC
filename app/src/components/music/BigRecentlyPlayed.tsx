@@ -5,6 +5,7 @@ import { PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import { shelfHeader, shelfSection } from '@/components/shelf';
 import type { ArtistRef, Track } from '@/data/music/types';
 import type { QueueSource } from '@/playback/queue/timeline';
+import { useHomeSongPaletteActive } from '@/shell/HomeSongBackdrop';
 import { albumPageFor, artistPageFor } from '@/shell/nowPlayingLinks';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
@@ -39,6 +40,7 @@ function HeroRecentCard({
   onPlayOrToggle: () => void;
 }) {
   const navigate = useNavigate();
+  const homePaletteActive = useHomeSongPaletteActive();
   const albumTo = albumHref(track.album?.id ?? null);
 
   const openAlbum = (e: React.MouseEvent) => {
@@ -63,7 +65,11 @@ function HeroRecentCard({
           onPlayOrToggle();
         }
       }}
-      className="group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[20px] border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] px-4 py-4 text-left shadow-[inset_0_0.5px_0_rgb(255_255_255/0.14),0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(160%)_blur(20px)] transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-[1px] hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_7.5%,var(--pageBG))] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_14px_34px_rgb(0_0_0/0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px]"
+      className={`group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[20px] px-4 py-4 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px] ${
+        homePaletteActive
+          ? 'border border-white/14 bg-white/[0.08] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.24),0_12px_32px_rgb(0_0_0/0.24)] [backdrop-filter:saturate(190%)_blur(26px)] hover:border-white/22 hover:bg-white/[0.12] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.3),0_16px_38px_rgb(0_0_0/0.28)]'
+          : 'border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.14),0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(160%)_blur(20px)] hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_7.5%,var(--pageBG))] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_14px_34px_rgb(0_0_0/0.26)]'
+      }`}
     >
       {/* Album cover with hover-only circular Play/Pause button at bottom center. */}
       <div className="relative shrink-0 pb-2.5">
