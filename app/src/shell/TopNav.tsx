@@ -1,4 +1,4 @@
-import { ChevronDown, ListMusic } from 'lucide-react';
+import { Check, ChevronDown, ListMusic } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
@@ -70,12 +70,19 @@ const pillIcon =
 
 const noDrag = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
+const chevronBtn =
+  'inline-grid h-7 w-6 flex-none place-items-center rounded-full text-secondary opacity-70 transition-[opacity,background-color,color] duration-150 hover:bg-[color-mix(in_srgb,var(--systemPrimary)_12%,transparent)] hover:text-primary hover:opacity-100';
+
 function LibraryMenuButton({
   active,
   registerRef,
+  onPressNav,
+  onClickNav,
 }: {
   active: boolean;
   registerRef: (el: HTMLElement | null) => void;
+  onPressNav: (to: string) => (e: React.PointerEvent<HTMLAnchorElement>) => void;
+  onClickNav: (to: string, e: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -83,29 +90,47 @@ function LibraryMenuButton({
   const playlists = useLibraryPlaylists();
   const activeSource = usePlayer((s) => (s.nowPlaying ? (s.queue[s.index]?.source ?? null) : null));
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
+  const target = signedIn ? '/library/playlists' : '/downloads';
 
   return (
     <>
-      <button
-        ref={registerRef}
-        type="button"
+      <div
+        ref={(el) => {
+          wrapperRef.current = el;
+          registerRef(el);
+        }}
         style={noDrag}
         data-active={active}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
-        className={pillLink}
+        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[19px] pr-2.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
       >
-        <AllPlaylistsIcon size={20} className={pillIcon} />
-        <span>Library</span>
-        <ChevronDown
-          size={13}
-          strokeWidth={2.3}
-          className={`opacity-65 transition-transform duration-200 ${anchor ? 'rotate-180' : ''}`}
-        />
-      </button>
+        <PrefetchNavLink
+          to={target}
+          state={{ restoreScroll: true }}
+          onPointerDown={onPressNav(target)}
+          onClick={(e) => onClickNav(target, e)}
+          className="inline-flex h-full items-center gap-2 type-[500_16px/20px] tracking-[-0.008em] text-inherit group-data-[active=true]:font-semibold"
+        >
+          <AllPlaylistsIcon size={20} className={pillIcon} />
+          <span>Library</span>
+        </PrefetchNavLink>
+        <button
+          type="button"
+          aria-label="Library menu"
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          onClick={() => setAnchor(anchor ? null : wrapperRef.current)}
+          className={`ml-0.5 ${chevronBtn}`}
+        >
+          <ChevronDown
+            size={13}
+            strokeWidth={2.3}
+            className={`transition-transform duration-200 ${anchor ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
       {anchor && (
         <Menu
           anchor={anchor}
@@ -120,7 +145,7 @@ function LibraryMenuButton({
               <MenuItem
                 key={to}
                 icon={<Icon size={18} />}
-                checked={location.pathname === to}
+                trailing={location.pathname === to ? <Check size={14} strokeWidth={2.6} className="text-key" /> : undefined}
                 onSelect={() => {
                   close();
                   navigate(to, { state: { restoreScroll: true } });
@@ -132,7 +157,7 @@ function LibraryMenuButton({
           ) : (
             <MenuItem
               icon={<DownloadsNavIcon size={18} />}
-              checked={location.pathname === '/downloads'}
+              trailing={location.pathname === '/downloads' ? <Check size={14} strokeWidth={2.6} className="text-key" /> : undefined}
               onSelect={() => {
                 close();
                 navigate('/downloads', { state: { restoreScroll: true } });
@@ -147,7 +172,7 @@ function LibraryMenuButton({
               <MenuHeader>Playlists</MenuHeader>
               <MenuItem
                 icon={<AllPlaylistsIcon size={18} />}
-                checked={location.pathname === '/library/playlists'}
+                trailing={location.pathname === '/library/playlists' ? <Check size={14} strokeWidth={2.6} className="text-key" /> : undefined}
                 onSelect={() => {
                   close();
                   navigate('/library/playlists', { state: { restoreScroll: true } });
@@ -199,37 +224,58 @@ function LibraryMenuButton({
 function SpotifyMenuButton({
   active,
   registerRef,
+  onPressNav,
+  onClickNav,
 }: {
   active: boolean;
   registerRef: (el: HTMLElement | null) => void;
+  onPressNav: (to: string) => (e: React.PointerEvent<HTMLAnchorElement>) => void;
+  onClickNav: (to: string, e: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const playlists = useSpotifyPlaylists();
   const activeSource = usePlayer((s) => (s.nowPlaying ? (s.queue[s.index]?.source ?? null) : null));
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
 
   return (
     <>
-      <button
-        ref={registerRef}
-        type="button"
+      <div
+        ref={(el) => {
+          wrapperRef.current = el;
+          registerRef(el);
+        }}
         style={noDrag}
         data-active={active}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
-        className={pillLink}
+        className="group relative z-1 inline-flex h-10 items-center rounded-pill pl-[19px] pr-2.5 text-secondary transition-colors duration-200 hover:text-primary data-[active=true]:font-semibold data-[active=true]:text-[color-mix(in_srgb,var(--systemPrimary)_88%,transparent)]"
       >
-        <span>Spotify</span>
-        <ChevronDown
-          size={13}
-          strokeWidth={2.3}
-          className={`opacity-65 transition-transform duration-200 ${anchor ? 'rotate-180' : ''}`}
-        />
-      </button>
+        <PrefetchNavLink
+          to="/spotify"
+          state={{ restoreScroll: true }}
+          onPointerDown={onPressNav('/spotify')}
+          onClick={(e) => onClickNav('/spotify', e)}
+          className="inline-flex h-full items-center type-[500_16px/20px] tracking-[-0.008em] text-inherit group-data-[active=true]:font-semibold"
+        >
+          <span>Spotify</span>
+        </PrefetchNavLink>
+        <button
+          type="button"
+          aria-label="Spotify menu"
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          onClick={() => setAnchor(anchor ? null : wrapperRef.current)}
+          className={`ml-0.5 ${chevronBtn}`}
+        >
+          <ChevronDown
+            size={13}
+            strokeWidth={2.3}
+            className={`transition-transform duration-200 ${anchor ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
       {anchor && (
         <Menu
           anchor={anchor}
@@ -241,7 +287,7 @@ function SpotifyMenuButton({
           <MenuHeader>Spotify</MenuHeader>
           <MenuItem
             icon={<AllPlaylistsIcon size={18} />}
-            checked={location.pathname === '/spotify'}
+            trailing={location.pathname === '/spotify' ? <Check size={14} strokeWidth={2.6} className="text-key" /> : undefined}
             onSelect={() => {
               close();
               navigate('/spotify', { state: { restoreScroll: true } });
@@ -539,9 +585,33 @@ export function TopNav() {
             <SearchIcon size={20} className={pillIcon} />
             <span className="max-md:hidden">Search</span>
           </PrefetchNavLink>
-          <LibraryMenuButton active={activeKey === 'library'} registerRef={registerRef('library')} />
+          <LibraryMenuButton
+            active={activeKey === 'library'}
+            registerRef={registerRef('library')}
+            onPressNav={(to) => onTabPress('library', to)}
+            onClickNav={(to, e) => {
+              if (pointerNavigatedRef.current === 'library') {
+                pointerNavigatedRef.current = null;
+                e.preventDefault();
+                return;
+              }
+              onNavClick(to, e);
+            }}
+          />
           {spotifySignedIn && (
-            <SpotifyMenuButton active={activeKey === 'spotify'} registerRef={registerRef('spotify')} />
+            <SpotifyMenuButton
+              active={activeKey === 'spotify'}
+              registerRef={registerRef('spotify')}
+              onPressNav={(to) => onTabPress('spotify', to)}
+              onClickNav={(to, e) => {
+                if (pointerNavigatedRef.current === 'spotify') {
+                  pointerNavigatedRef.current = null;
+                  e.preventDefault();
+                  return;
+                }
+                onNavClick(to, e);
+              }}
+            />
           )}
         </div>
       </nav>
