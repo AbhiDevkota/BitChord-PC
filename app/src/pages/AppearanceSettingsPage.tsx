@@ -189,6 +189,8 @@ export default function AppearanceSettingsPage() {
   const setTheme = useUi((s) => s.setTheme);
   const bigMode = useUi((s) => s.bigMode);
   const setBigMode = useUi((s) => s.setBigMode);
+  const homeSongColorPalette = useUi((s) => s.homeSongColorPalette);
+  const setHomeSongColorPalette = useUi((s) => s.setHomeSongColorPalette);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
   const setFullScreenTheme = useUi((s) => s.setFullScreenTheme);
   const motion = useAppleSettings((s) => s.motion);
@@ -281,6 +283,13 @@ export default function AppearanceSettingsPage() {
             icon={<TvMinimalPlay size={18} />}
             checked={bigMode}
             onChange={setBigMode}
+          />
+          <Toggle
+            label="Use Per-Song Color Palette on Homescreen"
+            detail="Adapt the homescreen colors to match the currently playing song."
+            icon={<Palette size={18} />}
+            checked={homeSongColorPalette}
+            onChange={setHomeSongColorPalette}
           />
         </section>
       </div>

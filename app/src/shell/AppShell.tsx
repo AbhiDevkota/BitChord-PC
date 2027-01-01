@@ -15,6 +15,7 @@ import { startConfigSync } from '@/desktopConfigSync';
 import { useDesktopPlaybackSync } from '@/desktopPlaybackSync';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { Banner, bannerButtonClass } from './Banner';
+import { HomeSongBackdrop, useHomeSongPaletteActive } from './HomeSongBackdrop';
 import { MobileTopBar } from './MobileTopBar';
 import { PlayerBar } from './PlayerBar';
 import { SidePanel } from './SidePanel';
@@ -68,6 +69,7 @@ export function AppShell() {
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const bigMode = useUi((s) => s.bigMode);
+  const homePaletteActive = useHomeSongPaletteActive();
   const fullScreen = useUi((s) => s.fullScreen);
   const [fullScreenMounted, setFullScreenMounted] = useState(fullScreen);
   if (fullScreen && !fullScreenMounted) setFullScreenMounted(true);
@@ -162,6 +164,7 @@ export function AppShell() {
       <div ref={canvasRef} className="relative min-h-0 overflow-hidden">
         <div
           ref={depthRef}
+          data-home-palette={homePaletteActive ? '1' : undefined}
           className="absolute inset-0 origin-center overflow-hidden bg-page [contain:strict]"
           style={{
             transform: 'translate3d(0, 0, 0) scale(1)',
@@ -170,6 +173,7 @@ export function AppShell() {
             willChange: 'transform, opacity',
           }}
         >
+          <HomeSongBackdrop />
           {bigMode && <TopNav />}
           <Sidebar desktopHidden={bigMode} />
           <MobileTopBar />
@@ -183,7 +187,7 @@ export function AppShell() {
             </div>
           </main>
           {/* Fade page tint out into the app background as it approaches and passes under the sidebar. */}
-          {!bigMode && (
+          {!bigMode && !homePaletteActive && (
             <div
               className="pointer-events-none absolute inset-y-0 left-0 z-(--z-default) w-(--web-navigation-width) bg-[linear-gradient(90deg_in_oklab,var(--pageBG)_0%,var(--pageBG)_12%,color-mix(in_oklab,var(--pageBG)_99.0%,transparent)_17.5%,color-mix(in_oklab,var(--pageBG)_96.2%,transparent)_23.0%,color-mix(in_oklab,var(--pageBG)_91.6%,transparent)_28.5%,color-mix(in_oklab,var(--pageBG)_85.4%,transparent)_34.0%,color-mix(in_oklab,var(--pageBG)_77.8%,transparent)_39.5%,color-mix(in_oklab,var(--pageBG)_69.1%,transparent)_45.0%,color-mix(in_oklab,var(--pageBG)_59.8%,transparent)_50.5%,color-mix(in_oklab,var(--pageBG)_50.0%,transparent)_56.0%,color-mix(in_oklab,var(--pageBG)_40.2%,transparent)_61.5%,color-mix(in_oklab,var(--pageBG)_30.9%,transparent)_67.0%,color-mix(in_oklab,var(--pageBG)_22.2%,transparent)_72.5%,color-mix(in_oklab,var(--pageBG)_14.6%,transparent)_78.0%,color-mix(in_oklab,var(--pageBG)_8.4%,transparent)_83.5%,color-mix(in_oklab,var(--pageBG)_3.8%,transparent)_89.0%,color-mix(in_oklab,var(--pageBG)_1.0%,transparent)_94.5%,transparent_100%)] max-sm:hidden"
               aria-hidden="true"

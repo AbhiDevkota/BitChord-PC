@@ -35,6 +35,9 @@ interface UiState {
   /** Experimental: BitChord Big Mode toggle (UI/behavior TBD). */
   bigMode: boolean;
   setBigMode: (enabled: boolean) => void;
+  /** Experimental: tint Home using the currently playing song's artwork palette. */
+  homeSongColorPalette: boolean;
+  setHomeSongColorPalette: (enabled: boolean) => void;
   /** Open modals that push the underlying surface back. */
   modalDepth: number;
   pushModalDepth: () => void;
@@ -55,6 +58,7 @@ const THEME_KEY = 'bitchord:theme';
 const FS_PANEL_KEY = 'bitchord:fs-panel';
 const FS_THEME_KEY = 'bitchord:fs-theme';
 const BIG_MODE_KEY = 'bitchord:big-mode';
+const HOME_SONG_PALETTE_KEY = 'bitchord:home-song-palette';
 
 function applyBigMode(enabled: boolean) {
   if (enabled) document.documentElement.dataset.bigMode = '1';
@@ -65,6 +69,10 @@ function readInitialBigMode(): boolean {
   const enabled = localStorage.getItem(BIG_MODE_KEY) === '1';
   applyBigMode(enabled);
   return enabled;
+}
+
+function readInitialHomeSongColorPalette(): boolean {
+  return localStorage.getItem(HOME_SONG_PALETTE_KEY) === '1';
 }
 
 function readInitialFsPanel(): FullScreenPanel {
@@ -151,6 +159,12 @@ export const useUi = create<UiState>()((set) => ({
     else localStorage.removeItem(BIG_MODE_KEY);
     applyBigMode(bigMode);
     set({ bigMode });
+  },
+  homeSongColorPalette: readInitialHomeSongColorPalette(),
+  setHomeSongColorPalette: (homeSongColorPalette) => {
+    if (homeSongColorPalette) localStorage.setItem(HOME_SONG_PALETTE_KEY, '1');
+    else localStorage.removeItem(HOME_SONG_PALETTE_KEY);
+    set({ homeSongColorPalette });
   },
   modalDepth: 0,
   pushModalDepth: () => set((s) => ({ modalDepth: s.modalDepth + 1 })),

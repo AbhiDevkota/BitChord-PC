@@ -249,11 +249,12 @@ interface SharedShader {
   lastHeight: number;
 }
 
-/** Kept alive across mounts so the shader only compiles once per tab. */
-let shared: SharedShader | null = null;
+/** Kept alive per layer across mounts so each shader only compiles once per tab. */
+const sharedShaders = new Map<string, SharedShader>();
 
-function ensureSharedShader(): SharedShader | null {
-  if (shared) return shared;
+function ensureSharedShader(layerId: string): SharedShader | null {
+  const existing = sharedShaders.get(layerId);
+  if (existing) return existing;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'absolute inset-0 size-full';
@@ -262,14 +263,15 @@ function ensureSharedShader(): SharedShader | null {
   const renderer = webglRenderer(canvas) ?? canvasRenderer(canvas);
   if (!renderer) return null;
   renderer.resize(w, h);
-  shared = { canvas, renderer, seconds: 0, lastWidth: w, lastHeight: h };
-  return shared;
+  const entry = { canvas, renderer, seconds: 0, lastWidth: w, lastHeight: h };
+  sharedShaders.set(layerId, entry);
+  return entry;
 }
 
 /** Pre-compiles the shader and caches the reduced cover trio on idle before the player opens. */
 export function warmMeshBackdrop(artworkUrl?: string | null): void {
   const run = () => {
-    ensureSharedShader();
+    ensureSharedShader('fullscreen');
     if (artworkUrl) void loadBackdropTrio(artworkUrl).catch(() => undefined);
   };
   if (typeof requestIdleCallback === 'function') {
@@ -294,6 +296,8 @@ export function MeshBackdrop({
   active = true,
   paused = false,
   variant = 'simple',
+  layerId = 'fullscreen',
+  className = 'absolute inset-0 -z-1 overflow-hidden bg-[#121212]',
 }: {
   artworkUrl: string | null;
   playing: boolean;
@@ -302,6 +306,9 @@ export function MeshBackdrop({
   paused?: boolean;
   /** 'simple' (default animated WebGL colour mesh) or 'glassy' (full-bleed blurred album cover + frosted scrim). */
   variant?: 'simple' | 'glassy';
+  /** Cache key separating independent live backdrops (e.g. full-screen player vs Home). */
+  layerId?: string;
+  className?: string;
 }) {
   const glassy = variant === 'glassy';
   const shaderHostRef = useRef<HTMLDivElement>(null);
@@ -376,7 +383,7 @@ export function MeshBackdrop({
     }
     const host = shaderHostRef.current;
     if (!host) return;
-    const gpu = ensureSharedShader();
+    const gpu = ensureSharedShader(layerId);
     if (!gpu) return;
     if (gpu.canvas.parentElement !== host) host.append(gpu.canvas);
 
@@ -449,9 +456,9 @@ export function MeshBackdrop({
 
     const lost = (e: Event) => {
       e.preventDefault();
-      if (shared === gpu) {
+      if (sharedShaders.get(layerId) === gpu) {
         gpu.renderer.dispose();
-        shared = null;
+        sharedShaders.delete(layerId);
       }
       setGeneration((g) => g + 1);
     };
@@ -468,11 +475,11 @@ export function MeshBackdrop({
       if (gpu.canvas.parentElement === host) gpu.canvas.remove();
       s.wake = () => {};
     };
-  }, [active, generation]);
+  }, [active, generation, layerId]);
 
   if (glassy) {
     return (
-      <div className="absolute inset-0 -z-1 overflow-hidden bg-[#121212]" aria-hidden="true">
+      <div className={className} aria-hidden="true">
         <GlassyArtworkBackdrop artworkUrl={artworkUrl} />
       </div>
     );
@@ -480,7 +487,7 @@ export function MeshBackdrop({
 
   return (
     <div
-      className="absolute inset-0 -z-1 overflow-hidden bg-[#121212]"
+      className={className}
       style={{ background: cssBaseGradient(trio) }}
       aria-hidden="true"
     >

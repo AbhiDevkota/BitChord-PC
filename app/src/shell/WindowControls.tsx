@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { desktop } from '@/desktop';
 import { useCurrentPageTint } from '@/lib/usePageTint';
 import { useUi } from '@/state/ui';
+import { useHomeSongPaletteActive } from './HomeSongBackdrop';
 
 /**
  * Custom window controls for the frameless Electron desktop app.
@@ -16,6 +17,7 @@ import { useUi } from '@/state/ui';
  */
 export function WindowControls() {
   const pageTint = useCurrentPageTint();
+  const homePaletteActive = useHomeSongPaletteActive();
   const bigMode = useUi((s) => s.bigMode);
   const fullScreen = useUi((s) => s.fullScreen);
   const mac = desktop?.platform === 'darwin';
@@ -48,11 +50,11 @@ export function WindowControls() {
   return (
     <div
       className={`fixed top-0 right-0 z-[calc(var(--z-web-chrome)+2)] flex ${bigMode ? 'sm:h-(--top-nav-height) sm:items-center sm:gap-0.5 sm:pr-4' : ''}`}
-      data-tint={pageTint ? (pageTint.dark ? 'dark' : 'light') : undefined}
+      data-tint={pageTint ? (pageTint.dark ? 'dark' : 'light') : homePaletteActive ? 'dark' : undefined}
       style={
         {
           WebkitAppRegion: 'no-drag',
-          ...(pageTint ? { '--page-tint': pageTint.background } : {}),
+          ...(pageTint ? { '--page-tint': pageTint.background } : homePaletteActive ? { '--page-tint': '#121212' } : {}),
         } as React.CSSProperties
       }
     >

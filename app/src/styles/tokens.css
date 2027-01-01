@@ -308,3 +308,27 @@
   --systemQuinary: #ffffff1a;
   --liquidGlassTint: #ffffff0f;
 }
+
+/*
+ * Experimental Home per-song backdrop (mirrors full-screen "simple" mesh):
+ * keep text and glass legible even when the app theme is light.
+ */
+[data-home-palette='1'] {
+  color-scheme: dark;
+  --pageBG: #121212;
+  --systemPrimary: var(--systemPrimary-onDark);
+  --systemSecondary: var(--systemSecondary-onDark);
+  --systemTertiary: var(--systemTertiary-onDark);
+  --systemQuaternary: #ffffff2e;
+  --systemQuinary: #ffffff1a;
+  --labelDivider: #ffffff1f;
+  --glassMaterialBackground: #1a1a1c66;
+  --glassMaterialInnerStroke: #ffffff;
+  --glassMaterialInnerStrokeAlpha: 0.22;
+  --liquidGlassTint: #ffffff0f;
+  --menuMaterialBackground: #24242899;
+  --shelfBG: #ffffff0f;
+  --button-pill-color: #000000;
+  --button-pill-background-color: #ffffff;
+  color: var(--systemPrimary);
+}
