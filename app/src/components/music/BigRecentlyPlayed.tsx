@@ -5,7 +5,6 @@ import { PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import { shelfHeader, shelfSection } from '@/components/shelf';
 import type { ArtistRef, Track } from '@/data/music/types';
 import type { QueueSource } from '@/playback/queue/timeline';
-import { useHomeSongPaletteActive } from '@/shell/HomeSongBackdrop';
 import { albumPageFor, artistPageFor } from '@/shell/nowPlayingLinks';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
@@ -27,7 +26,7 @@ function chunkTracks(tracks: Track[], size: number): Track[][] {
   return groups;
 }
 
-/** Big Mode hero card on the left: current playing song, or most recent track. */
+/** Big Mode featured recent track: borderless artwork aligned with the 4-row column height, text + menu on the side. */
 function HeroRecentCard({
   track,
   isCurrent,
@@ -40,7 +39,6 @@ function HeroRecentCard({
   onPlayOrToggle: () => void;
 }) {
   const navigate = useNavigate();
-  const homePaletteActive = useHomeSongPaletteActive();
   const albumTo = albumHref(track.album?.id ?? null);
 
   const openAlbum = (e: React.MouseEvent) => {
@@ -54,51 +52,51 @@ function HeroRecentCard({
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
-      onClick={onPlayOrToggle}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onPlayOrToggle();
-        }
-      }}
-      className={`group/hero relative isolate flex h-[168px] w-[320px] shrink-0 cursor-pointer snap-start items-center gap-4 self-start overflow-hidden rounded-[20px] px-4 py-4 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/60 lg:w-[344px] ${
-        homePaletteActive
-          ? 'border border-white/14 bg-white/[0.08] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.24),0_12px_32px_rgb(0_0_0/0.24)] [backdrop-filter:saturate(190%)_blur(26px)] hover:border-white/22 hover:bg-white/[0.12] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.3),0_16px_38px_rgb(0_0_0/0.28)]'
-          : 'border border-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] bg-[color-mix(in_srgb,var(--systemPrimary)_5%,var(--pageBG))] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.14),0_10px_28px_rgb(0_0_0/0.22)] [backdrop-filter:saturate(160%)_blur(20px)] hover:border-[color-mix(in_srgb,var(--systemPrimary)_18%,transparent)] hover:bg-[color-mix(in_srgb,var(--systemPrimary)_7.5%,var(--pageBG))] hover:shadow-[inset_0_0.5px_0_rgb(255_255_255/0.2),0_14px_34px_rgb(0_0_0/0.26)]'
-      }`}
-    >
-      {/* Album cover with hover-only circular Play/Pause button at bottom center. */}
-      <div className="relative shrink-0 pb-2.5">
-        <div className="relative w-[112px] rounded-[13px] shadow-[0_4px_10px_rgb(0_0_0/0.22)]">
-          <Artwork src={track.thumbnail} displayWidth={240} aspect={1} radius="13px" eager />
-        </div>
+    <div className="group/hero flex h-[220px] w-[392px] shrink-0 snap-start items-center gap-4 py-[7.5px] lg:w-[424px] [contain:layout_style]">
+      {/* Borderless 205px cover aligned top-to-bottom with the 4 adjacent track rows (7.5px–212.5px). */}
+      <div className="group/art relative size-[205px] shrink-0 rounded-[var(--radius-artwork-large)]">
+        <Artwork
+          src={track.thumbnail}
+          displayWidth={410}
+          aspect={1}
+          radius="var(--radius-artwork-large)"
+          eager
+        />
+        {isCurrent && (
+          <PlayingIndicator
+            playing={isPlaying}
+            className="pointer-events-none absolute bottom-2.5 left-2.5 z-1 group-hover/art:invisible"
+          />
+        )}
         <button
           type="button"
           aria-label={isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPlayOrToggle();
-          }}
-          className="absolute bottom-[-2px] left-1/2 grid size-9 -translate-x-1/2 scale-90 place-items-center rounded-full border border-white/15 bg-[rgb(12_12_14/0.86)] text-white opacity-0 shadow-[0_6px_16px_rgb(0_0_0/0.4)] [backdrop-filter:blur(10px)] transition-[opacity,transform,background-color] duration-180 group-hover/hero:scale-100 group-hover/hero:opacity-100 hover:scale-105 hover:bg-key-bg focus-visible:scale-100 focus-visible:opacity-100 active:scale-95"
-        >
-          {isPlaying ? <PauseIcon size={15} /> : <PlayIcon size={15} className="translate-x-[1px]" />}
-        </button>
+          onClick={onPlayOrToggle}
+          className="absolute inset-0 z-1 cursor-pointer rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-key/70"
+        />
+        <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
+          <button
+            type="button"
+            aria-label={isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPlayOrToggle();
+            }}
+            className="pointer-events-auto absolute bottom-2.5 left-2.5 grid size-[34px] place-items-center rounded-full bg-thin-material text-white transition-colors duration-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] group-focus-visible/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg"
+          >
+            {isPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} className="translate-x-[0.5px]" />}
+          </button>
+        </div>
       </div>
 
-      {/* Track title (opens album) & uppercase artist links (open artist) */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-center pr-2 pb-3">
-        <div className="flex min-w-0 items-start gap-1">
-          <h3 className="line-clamp-2 text-[17px] leading-[21px] font-semibold tracking-[-0.01em] text-primary">
+      {/* Text + trailing three-dot menu matching the adjacent TrackLockup rows. */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-x-clip">
+          <div className="flex min-w-0 items-start gap-1">
             {albumTo ? (
               <PrefetchLink
                 to={albumTo}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="hover:underline"
+                className="line-clamp-2 min-w-0 text-[18px] leading-[22px] font-semibold tracking-[-0.015em] text-primary hover:underline"
               >
                 {track.title}
               </PrefetchLink>
@@ -106,63 +104,44 @@ function HeroRecentCard({
               <button
                 type="button"
                 onClick={openAlbum}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="cursor-pointer text-left hover:underline"
+                className="line-clamp-2 min-w-0 cursor-pointer text-left text-[18px] leading-[22px] font-semibold tracking-[-0.015em] text-primary hover:underline"
               >
                 {track.title}
               </button>
             )}
-          </h3>
-          {track.explicit && <ExplicitBadge />}
+            {track.explicit && <ExplicitBadge />}
+          </div>
+          {track.artists.length > 0 && (
+            <p className="truncate type-body text-secondary">
+              {track.artists.map((credit, i) => {
+                const artistTo = artistHref(credit.id);
+                return (
+                  <span key={`${credit.name}-${i}`}>
+                    {i > 0 && ', '}
+                    {artistTo ? (
+                      <PrefetchLink to={artistTo} className="hover:underline">
+                        {credit.name}
+                      </PrefetchLink>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => openArtist(e, credit)}
+                        className="cursor-pointer hover:underline"
+                      >
+                        {credit.name}
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </p>
+          )}
         </div>
-        {track.artists.length > 0 && (
-          <p className="truncate text-[12px] leading-[15px] font-medium tracking-[0.06em] uppercase text-secondary">
-            {track.artists.map((credit, i) => {
-              const artistTo = artistHref(credit.id);
-              return (
-                <span key={`${credit.name}-${i}`}>
-                  {i > 0 && ', '}
-                  {artistTo ? (
-                    <PrefetchLink
-                      to={artistTo}
-                      onClick={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      className="hover:underline"
-                    >
-                      {credit.name}
-                    </PrefetchLink>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => openArtist(e, credit)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      className="cursor-pointer uppercase hover:underline"
-                    >
-                      {credit.name}
-                    </button>
-                  )}
-                </span>
-              );
-            })}
-          </p>
-        )}
-      </div>
 
-      {/* Hover context menu in top-right */}
-      <div
-        className="absolute top-2.5 right-2.5 z-2"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
         <TrackMenu
           track={track}
-          className="grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-[opacity,background-color,color] duration-150 hover:bg-quinary hover:text-primary group-hover/hero:opacity-100 focus-visible:opacity-100 data-open:opacity-100"
+          className="grid size-7 flex-none place-items-center rounded-full opacity-0 transition-[opacity,color] duration-100 ease-in [color:var(--artist-icon,var(--keyColor))] group-hover/hero:opacity-100 focus-visible:opacity-100 hover:bg-quinary data-open:opacity-100"
         />
-      </div>
-
-      {/* 3-bar equalizer in the bottom-right corner, in the default foreground color */}
-      <div className="pointer-events-none absolute right-3.5 bottom-3 text-primary">
-        <PlayingIndicator playing={isCurrent && isPlaying} plate={false} className="size-5" />
       </div>
     </div>
   );
@@ -230,8 +209,8 @@ function BigRecentScroller({
 /**
  * Big Mode "Recently Played" shelf:
  * Same horizontal scrolling shelf and arrows as every other shelf, with the
- * currently playing (or most recent) song rendered as a 3-row hero card that
- * scrolls alongside the normal 4-row TrackLockup columns.
+ * currently playing (or most recent) song rendered as a featured borderless
+ * artwork + side caption beside the normal 4-row TrackLockup columns.
  */
 export function BigRecentlyPlayed({
   title,
